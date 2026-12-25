@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Octo Deck: single file for GitHub Pages. NEVER write API tokens into this file. -->
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Octo Deck · Deriv</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Octo Deck · BTCUSD · Deriv</title>
 <style>
 body{margin:0;background:#e9eef0;font:12px system-ui,sans-serif;color:#111}
 #d{position:relative;max-width:952px;margin:auto;padding:10px;display:grid;gap:12px;grid-template-columns:1fr 1.15fr 1fr 1fr}
@@ -18,7 +18,7 @@ button{border:0;border-radius:20px;padding:7px 14px;background:#111;color:#fff;c
 </style>
 <div id="d">
 <div class="w" style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">Octo Deck <small id="mode">paper run</small></b><span id="msg"></span><span><button id="go">START</button> <button id="stop">SELL ALL</button></span></div>
-<div class="c w" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select id="sel"><option value="paper">Paper (live Deriv prices)</option><option value="demo">Deriv DEMO</option><option value="real">Deriv REAL money</option></select><input id="app" placeholder="App ID"><input id="tok" type="password" placeholder="API token" autocomplete="off"><input id="acct" placeholder="Account ID (auto)"><label>Stake $ <input id="stake" type="number" value="1" min="1" style="width:55px"></label><label>Max open <input id="open" type="number" value="3" min="1" max="12" style="width:45px"></label><button id="con">CONNECT</button><span id="total"></span></div>
+<div class="c w" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select id="sel"><option value="paper">Paper (live Deriv prices)</option><option value="demo">Deriv DEMO</option><option value="real">Deriv REAL money</option></select><input id="app" placeholder="App ID"><input id="tok" type="password" placeholder="API token" autocomplete="off"><input id="acct" placeholder="Account ID (auto)"><label>Stake $ <input id="stake" type="number" value="1" min="1" style="width:55px"></label><label>Max open <input id="open" type="number" value="1" min="1" max="1" style="width:45px" disabled></label><button id="con">CONNECT</button><span id="total"></span></div>
 <div class="c w" style="display:flex;gap:16px;align-items:center"><div><div id="eq" style="font-size:44px;font-weight:800"></div><div id="pnl"></div></div><canvas class="p" id="curve" height="80" style="flex:1"></canvas><div id="stats" style="white-space:pre;text-align:right;font-size:14px"></div></div>
 <div class="c h"><h4>New signals <span id="seen"></span></h4><div class="pool" id="pool"></div></div>
 <div class="c h"><h4>Arm lifts the stop <span id="lead"></span></h4><canvas class="p" id="trail" height="110"></canvas></div>
@@ -59,8 +59,8 @@ async function otp(){const r=await fetch(REST+encodeURIComponent(acct)+"/otp",{m
  if(!r.ok||!j.data?.url)throw Error("Deriv refused login ("+r.status+"): check App ID, token and account ID");
  if(!j.data.url.includes("/ws/"+MODE))throw Error("That account ID is not a "+MODE+" account");return j.data.url}
 async function universe(){const a=(await data({active_symbols:"brief"})).active_symbols;
- uni=a.filter(x=>x.exchange_is_open&&!x.is_trading_suspended).map(x=>x.underlying_symbol);
- $("total").textContent=a.length+" instruments · "+uni.length+" open"}
+ uni=a.filter(x=>x.underlying_symbol=="cryBTCUSD"&&x.exchange_is_open&&!x.is_trading_suspended).map(x=>x.underlying_symbol);
+ $("total").textContent=uni.length?"BTCUSD only · market open":"BTCUSD is unavailable right now"}
 async function multOf(s){if(!(s in mult)){const r=await data({contracts_for:s}),c=(r.contracts_for.available||[]).find(c=>c.contract_type=="MULTUP");mult[s]=c?.multiplier_range?.[0]||0}return mult[s]}
 const ema=(a,n)=>a.reduce((e,v)=>e+(v-e)*2/(n+1));
 function score(c){const last=c.at(-1),dir=ema(c.slice(-30),9)>ema(c.slice(-30),21)?1:-1,d=c.slice(-15).map((v,i,a)=>i?v-a[i-1]:0),up=d.reduce((a,v)=>a+Math.max(v,0),0),rsi=100*up/(d.reduce((a,v)=>a+Math.abs(v),0)||1),prev=c.slice(-11,-1),
@@ -147,5 +147,5 @@ $("con").onclick=async()=>{const m=$("sel").value;if(lock||busy.size){$("msg").t
   old[3]&&old[3].close();$("mode").textContent=m.toUpperCase();$("msg").textContent=m+" connected. Press START";$("stamp").textContent="—";delete $("stamp").dataset.n;fx=[];lock=false;save()}
  catch(e){trade&&trade!=old[3]&&trade.close();[MODE,acct,S,trade,app,tok]=old;lock=false;$("msg").textContent=e.message.includes("fetch")?"Browser could not reach Deriv login":e.message}};
 load();$("mode").textContent="PAPER";
-loop(universe,6e5);loop(scan,1200);loop(tick,2500);setInterval(()=>{data({ping:1}).catch(()=>{});trade&&!lock&&trade({ping:1}).catch(()=>{})},3e4);requestAnimationFrame(octo);
+loop(universe,6e5);loop(scan,3000);loop(tick,2500);setInterval(()=>{data({ping:1}).catch(()=>{});trade&&!lock&&trade({ping:1}).catch(()=>{})},3e4);requestAnimationFrame(octo);
 </script>
