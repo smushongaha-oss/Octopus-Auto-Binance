@@ -18,7 +18,7 @@ button{border:0;border-radius:20px;padding:7px 14px;background:#111;color:#fff;c
 </style>
 <div id="d">
 <div class="w" style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">Octo Deck <small id="mode">paper run</small></b><span id="msg"></span><span><button id="go">START</button> <button id="stop">SELL ALL</button></span></div>
-<div class="c w" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select id="sel"><option value="paper">Paper (live Deriv prices)</option><option value="demo">Deriv DEMO</option><option value="real">Deriv REAL money</option></select><input id="app" placeholder="App ID"><input id="tok" type="password" placeholder="API token" autocomplete="off"><input id="acct" placeholder="Account ID"><label>Stake $ <input id="stake" type="number" value="1" min="1" style="width:55px"></label><label>Max open <input id="open" type="number" value="3" min="1" max="12" style="width:45px"></label><button id="con">CONNECT</button><span id="total"></span></div>
+<div class="c w" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select id="sel"><option value="paper">Paper (live Deriv prices)</option><option value="demo">Deriv DEMO</option><option value="real">Deriv REAL money</option></select><input id="app" placeholder="App ID"><input id="tok" type="password" placeholder="API token" autocomplete="off"><input id="acct" placeholder="Account ID (auto)"><label>Stake $ <input id="stake" type="number" value="1" min="1" style="width:55px"></label><label>Max open <input id="open" type="number" value="3" min="1" max="12" style="width:45px"></label><button id="con">CONNECT</button><span id="total"></span></div>
 <div class="c w" style="display:flex;gap:16px;align-items:center"><div><div id="eq" style="font-size:44px;font-weight:800"></div><div id="pnl"></div></div><canvas class="p" id="curve" height="80" style="flex:1"></canvas><div id="stats" style="white-space:pre;text-align:right;font-size:14px"></div></div>
 <div class="c h"><h4>New signals <span id="seen"></span></h4><div class="pool" id="pool"></div></div>
 <div class="c h"><h4>Arm lifts the stop <span id="lead"></span></h4><canvas class="p" id="trail" height="110"></canvas></div>
@@ -51,6 +51,10 @@ function sock(getUrl){let ws,opening,id=0;const wait=new Map();
  const call=async o=>{await open();const req_id=++id;return new Promise((ok,no)=>{wait.set(req_id,{ok,no});ws.send(JSON.stringify({...o,req_id}));setTimeout(()=>{if(wait.delete(req_id))no(Error("timeout: check your Deriv account"))},12e3)})};
  call.close=()=>ws&&ws.close();return call}
 const data=sock(async()=>PUB);let trade=null;
+async function findAccount(m,typed){const r=await fetch(REST.slice(0,-1),{headers:{Authorization:"Bearer "+tok,"Deriv-App-ID":app}}),j=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error("Deriv refused the account list ("+r.status+"): "+(j.errors?.[0]?.message||"check App ID and token"));
+ const list=[].concat(j.data||[]).filter(a=>a.account_type==m&&(!a.status||a.status=="active")),a=list.find(a=>a.account_id==typed)||list[0];
+ if(!a)throw Error("No "+m+" Options account found on this Deriv login");return a.account_id}
 async function otp(){const r=await fetch(REST+encodeURIComponent(acct)+"/otp",{method:"POST",headers:{Authorization:"Bearer "+tok,"Deriv-App-ID":app}}),j=await r.json().catch(()=>({}));
  if(!r.ok||!j.data?.url)throw Error("Deriv refused login ("+r.status+"): check App ID, token and account ID");
  if(!j.data.url.includes("/ws/"+MODE))throw Error("That account ID is not a "+MODE+" account");return j.data.url}
@@ -136,8 +140,8 @@ $("stop").onclick=()=>{run=false;$("go").textContent="START";Object.keys(S.pos).
 $("con").onclick=async()=>{const m=$("sel").value;if(lock||busy.size){$("msg").textContent="busy, try again";return}
  if(m=="real"&&prompt("Real money. Type REAL to continue")!="REAL")return;
  run=false;$("go").textContent="START";const old=[MODE,acct,S,trade,app,tok];lock=true;S=fresh();MODE=m;
- try{if(m=="paper"){trade=null;load()}else{app=$("app").value.trim();tok=$("tok").value.trim();acct=$("acct").value.trim();
-   if(!app||!tok||!acct)throw Error("enter App ID, token and account ID");
+ try{if(m=="paper"){trade=null;load()}else{app=$("app").value.trim();tok=$("tok").value.trim();if(!app||!tok)throw Error("enter App ID and token");
+   acct=await findAccount(m,$("acct").value.trim());$("acct").value=acct;
    trade=sock(otp);const b=(await trade({balance:1})).balance;cur=b.currency;load();S.bal=+b.balance;
    if(!localStorage.getItem(skey())){S.start=S.dayEq=S.bal;S.curve=[S.bal]}$("tok").value=""}
   old[3]&&old[3].close();$("mode").textContent=m.toUpperCase();$("msg").textContent=m+" connected. Press START";$("stamp").textContent="—";delete $("stamp").dataset.n;fx=[];lock=false;save()}
