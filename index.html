@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- Octo Deck: single file for GitHub Pages. NEVER write API keys into this file. -->
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Octo Deck · Binance</title>
+<!-- Octo Deck: single file for GitHub Pages. NEVER write API tokens into this file. -->
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Octo Deck · Deriv</title>
 <style>
 body{margin:0;background:#e9eef0;font:12px system-ui,sans-serif;color:#111}
 #d{position:relative;max-width:952px;margin:auto;padding:10px;display:grid;gap:12px;grid-template-columns:1fr 1.15fr 1fr 1fr}
@@ -18,107 +18,102 @@ button{border:0;border-radius:20px;padding:7px 14px;background:#111;color:#fff;c
 </style>
 <div id="d">
 <div class="w" style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">Octo Deck <small id="mode">paper run</small></b><span id="msg"></span><span><button id="go">START</button> <button id="stop">SELL ALL</button></span></div>
-<div class="c w" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select id="sel"><option value="demo">Demo (video speed, fake prices)</option><option value="paper">Paper</option><option value="testnet">Testnet</option><option value="live">LIVE (real money)</option></select><input id="key" type="password" placeholder="API key" autocomplete="off"><input id="sec" type="password" placeholder="Secret key" autocomplete="off"><label>Max $/order <input id="max" type="number" value="15" min="6" style="width:60px"></label><button id="con">CONNECT</button></div>
+<div class="c w" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select id="sel"><option value="paper">Paper (live Deriv prices)</option><option value="demo">Deriv DEMO</option><option value="real">Deriv REAL money</option></select><input id="app" placeholder="App ID"><input id="tok" type="password" placeholder="API token" autocomplete="off"><input id="acct" placeholder="Account ID"><label>Stake $ <input id="stake" type="number" value="1" min="1" style="width:55px"></label><label>Max open <input id="open" type="number" value="3" min="1" max="12" style="width:45px"></label><button id="con">CONNECT</button><span id="total"></span></div>
 <div class="c w" style="display:flex;gap:16px;align-items:center"><div><div id="eq" style="font-size:44px;font-weight:800"></div><div id="pnl"></div></div><canvas class="p" id="curve" height="80" style="flex:1"></canvas><div id="stats" style="white-space:pre;text-align:right;font-size:14px"></div></div>
 <div class="c h"><h4>New signals <span id="seen"></span></h4><div class="pool" id="pool"></div></div>
 <div class="c h"><h4>Arm lifts the stop <span id="lead"></span></h4><canvas class="p" id="trail" height="110"></canvas></div>
 <div class="c"><h4>Six switches <span id="cand"></span></h4><div class="sw" id="sw"></div></div>
 <div class="h" id="stage" style="grid-row:span 2;min-height:360px"></div>
 <div class="c"><h4>Exit stamp <span id="nx"></span></h4><div id="stamp">—</div></div>
-<div class="c"><h4>Whale dial <span>buyer share</span></h4><canvas class="p" id="dial" height="150"></canvas></div>
+<div class="c"><h4>Whale dial <span>signal score</span></h4><canvas class="p" id="dial" height="150"></canvas></div>
 <div class="c"><h4>Bet size</h4><div id="bet" style="font-size:24px;font-weight:700"></div><canvas class="p" id="bets" height="60"></canvas></div>
 <div class="c h"><h4>Fast charts <span>1m</span></h4><canvas class="p" id="fast" height="110"></canvas></div>
 <div class="c h" style="grid-row:span 2"><h4>Coin stacks <span id="ns"></span></h4><canvas class="p" id="stacks" height="240"></canvas><div id="tot"></div></div>
 <div class="c h"><h4>Coin lifts <span>open positions</span></h4><canvas class="p" id="lifts" height="110"></canvas></div>
 <canvas id="fx"></canvas></div>
 <script>
-const API="https://data-api.binance.vision/api/v3/",CFG={start:100,arms:12,stop:.015,trail:.01,arm:.012,fee:.001,maxHold:45*6e4,dayLoss:.1};
-const $=i=>document.getElementById(i),get=u=>MODE=="demo"?Promise.resolve(fake(u)):fetch(API+u).then(r=>{if(!r.ok)throw Error("Binance "+r.status);return r.json()});
-let MODE="paper",MAX=1e9,run=false,uni=[],px={},K={},book={},idx=0,seen=0,sig=[],cand=null,S;
-const D={};"MOON LEAN QUID JACK RING POIS LEASH PLAY CAT GATO SAPL ELSA LIQD BLOB STX DOGE FROG PUG YETI KOI BEAN NOVA ZAP ORB".split(" ").forEach(n=>D[n+"USDT"]={p:1+Math.random(),d:0,h:[]});
-function step(){for(const c of Object.values(D)){c.d=c.d*.9+(Math.random()-.5)*.0016;const o=c.p;c.p*=1+c.d+(Math.random()-.5)*.009;c.h.push([0,o,Math.max(o,c.p)*1.002,Math.min(o,c.p)*.998,c.p,100,0,0,0,30+Math.random()*50]);if(c.h.length>40)c.h.shift()}}
-for(let i=0;i<40;i++)step();
-function fake(u){const all=Object.entries(D);if(u=="ticker/24hr")return all.map(([symbol])=>({symbol,quoteVolume:2e7,count:5000,priceChangePercent:5}));
- if(u=="ticker/bookTicker"){step();return all.map(([symbol,c])=>({symbol,bidPrice:c.p,askPrice:c.p*1.0004}))}return D[u.match(/symbol=(\w+)/)[1]].h}
-let fx=[];
-const fresh=()=>({cash:CFG.start,pos:{},done:[],curve:[CFG.start],bets:[],day:"",dayEq:CFG.start});
-let lock=false;
-const save=()=>lock||localStorage.setItem("octo_"+MODE,JSON.stringify(S));
-const nm=s=>s.replace("USDT",""),col=s=>`hsl(${[...s].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7)%360} 60% 40%)`;
+const PUB="wss://api.derivws.com/trading/v1/options/ws/public",REST="https://api.derivws.com/trading/v1/options/accounts/";
+const CFG={start:100,arms:12,sl:.3,tp:.6,arm:.2,trail:.1,hold:30*6e4,dayLoss:.1};
+const $=i=>document.getElementById(i);
+let MODE="paper",run=false,lock=false,uni=[],px={},K={},sig=[],cand=null,seen=0,idx=0,S,fx=[],app="",tok="",acct="",cur="USD";
+const mult={},busy=new Set();
+const fresh=()=>({bal:100,start:100,pos:{},done:[],curve:[100],bets:[],day:"",dayEq:100});
+const skey=()=>"deriv_"+MODE+(MODE=="paper"?"":"_"+acct);
+const save=()=>lock||localStorage.setItem(skey(),JSON.stringify(S));
+const nm=s=>s.replace(/^(frx|cry|OTC_|WLD)/,"").replace("1HZ","S"),col=s=>`hsl(${[...s].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7)%360} 60% 40%)`;
 const money=v=>(v<0?"-$":"+$")+Math.abs(v).toFixed(2),cls=v=>v<0?"r":"g";
-const equity=()=>S.cash+Object.entries(S.pos).reduce((a,[s,p])=>a+p.qty*(px[s]||p.entry),0);
-const WS={testnet:"wss://ws-api.testnet.binance.vision/ws-api/v3",live:"wss://ws-api.binance.com:443/ws-api/v3"};
-let ws,key="",sec="",rid=0;const wait=new Map();
-function open_(){if(ws&&ws.readyState==1)return Promise.resolve();return new Promise((ok,no)=>{const w=new WebSocket(WS[MODE]);
- w.onopen=()=>{ws=w;ok()};w.onerror=()=>no(Error("cannot reach Binance order server"));
- w.onclose=()=>{wait.forEach(p=>p.no(Error("connection lost: check your Binance account")));wait.clear()};
- w.onmessage=e=>{const m=JSON.parse(e.data),p=wait.get(m.id);if(!p)return;wait.delete(m.id);m.status==200?p.ok(m.result):p.no(Error(m.error.msg))}})}
-async function api(method,params={},signed){await open_();
- if(signed){params={...params,apiKey:key,timestamp:Date.now(),recvWindow:5000};
-  const enc=new TextEncoder(),k=await crypto.subtle.importKey("raw",enc.encode(sec),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
-  const sig=await crypto.subtle.sign("HMAC",k,enc.encode(Object.keys(params).sort().map(n=>n+"="+params[n]).join("&")));
-  params.signature=[...new Uint8Array(sig)].map(x=>x.toString(16).padStart(2,"0")).join("")}
- const id=String(++rid);return new Promise((ok,no)=>{wait.set(id,{ok,no});ws.send(JSON.stringify({id,method,params}));
-  setTimeout(()=>{if(wait.delete(id))no(Error("timeout: check your Binance account"))},1e4)})}
-async function send({symbol,side,usdt,qty}){const p={symbol,side,type:"MARKET",newOrderRespType:"FULL"};
- if(side=="BUY")p.quoteOrderQty=Math.min(usdt,MAX).toFixed(2);
- else{const i=(await api("exchangeInfo",{symbol})).symbols[0],step=i.filters.find(f=>f.filterType=="LOT_SIZE").stepSize;
-  const bal=(await api("account.status",{},true)).balances.find(b=>b.asset==i.baseAsset),n=+step,dec=(step.replace(/0+$/,"").split(".")[1]||"").length;
-  p.quantity=(Math.floor(Math.min(qty,+(bal?.free||0))/n+1e-9)*n).toFixed(dec)}
- const o=await api("order.place",p,true),q=+o.executedQty,u=+o.cummulativeQuoteQty;if(!q)throw Error("not filled: "+o.status);
- const fee=side=="BUY"?(o.fills||[]).filter(f=>f.commissionAsset+"USDT"==symbol).reduce((a,f)=>a+ +f.commission,0):0;
- return{qty:q-fee,usdt:u,price:u/q}}
-const busy=new Set();
-async function buy(s){const usdt=Math.min(Math.max(MODE=="demo"?1:6,equity()/CFG.arms),MAX,S.cash);
- if(usdt<(MODE=="demo"?1:6)||busy.has(s)||S.pos[s]||Object.keys(S.pos).length+busy.size>=CFG.arms)return;busy.add(s);
- try{const f=MODE=="paper"||MODE=="demo"?{price:px[s],usdt,qty:usdt*(1-CFG.fee)/px[s]}:await send({symbol:s,side:"BUY",usdt});
-  S.cash-=f.usdt;S.pos[s]={qty:f.qty,cost:f.usdt,entry:px[s],peak:px[s],stop:px[s]*(1-CFG.stop),t:Date.now(),h:[px[s]]};S.bets.push(f.usdt);save()}
- catch(e){$("msg").textContent=e.message}busy.delete(s)}
-async function sell(s,why){const p=S.pos[s];if(!p||busy.has(s))return;busy.add(s);
- try{const f=MODE=="paper"||MODE=="demo"?{usdt:p.qty*px[s]*(1-CFG.fee)}:await send({symbol:s,side:"SELL",qty:p.qty});
-  const fee=MODE=="live"?f.usdt*CFG.fee:0,pnl=f.usdt-fee-p.cost;S.cash+=f.usdt-fee;S.done.push({s,pnl,why,t:Date.now()});delete S.pos[s];fx.push({s,pnl,t:performance.now()});save()}
- catch(e){$("msg").textContent=s+": "+e.message}busy.delete(s)}
-async function universe(){const md=MODE,info=await get("ticker/24hr");if(md!=MODE)return;
- uni=info.filter(t=>/^[A-Z0-9]+USDT$/.test(t.symbol)&&!/^(USDC|FDUSD|TUSD|USDP|DAI|EUR|USD1|BFUSD|XUSD|USDE)USDT$|(UP|DOWN|BULL|BEAR)USDT$/.test(t.symbol)&&+t.quoteVolume>5e6&&+t.count>1000)
- .sort((a,b)=>b.priceChangePercent-a.priceChangePercent).slice(0,60)}
+const equity=()=>S.bal+Object.values(S.pos).reduce((a,p)=>a+p.stake+p.pnl,0);
+function sock(getUrl){let ws,opening,id=0;const wait=new Map();
+ const open=()=>ws&&ws.readyState==1?Promise.resolve():opening||=(async()=>{const url=await getUrl();await new Promise((ok,no)=>{const w=new WebSocket(url);
+  w.onopen=()=>{ws=w;ok()};w.onerror=()=>no(Error("cannot connect to Deriv"));
+  w.onclose=()=>{wait.forEach(p=>p.no(Error("connection lost: check your Deriv account")));wait.clear()};
+  w.onmessage=e=>{const m=JSON.parse(e.data),p=wait.get(m.req_id);if(!p)return;wait.delete(m.req_id);m.error?p.no(Error(m.error.message)):p.ok(m)}})})().finally(()=>opening=null);
+ const call=async o=>{await open();const req_id=++id;return new Promise((ok,no)=>{wait.set(req_id,{ok,no});ws.send(JSON.stringify({...o,req_id}));setTimeout(()=>{if(wait.delete(req_id))no(Error("timeout: check your Deriv account"))},12e3)})};
+ call.close=()=>ws&&ws.close();return call}
+const data=sock(async()=>PUB);let trade=null;
+async function otp(){const r=await fetch(REST+encodeURIComponent(acct)+"/otp",{method:"POST",headers:{Authorization:"Bearer "+tok,"Deriv-App-ID":app}}),j=await r.json().catch(()=>({}));
+ if(!r.ok||!j.data?.url)throw Error("Deriv refused login ("+r.status+"): check App ID, token and account ID");
+ if(!j.data.url.includes("/ws/"+MODE))throw Error("That account ID is not a "+MODE+" account");return j.data.url}
+async function universe(){const a=(await data({active_symbols:"brief"})).active_symbols;
+ uni=a.filter(x=>x.exchange_is_open&&!x.is_trading_suspended).map(x=>x.underlying_symbol);
+ $("total").textContent=a.length+" instruments · "+uni.length+" open"}
+async function multOf(s){if(!(s in mult)){const r=await data({contracts_for:s}),c=(r.contracts_for.available||[]).find(c=>c.contract_type=="MULTUP");mult[s]=c?.multiplier_range?.[0]||0}return mult[s]}
 const ema=(a,n)=>a.reduce((e,v)=>e+(v-e)*2/(n+1));
-async function scan(){if(lock||!uni.length)return;const t=uni[idx++%uni.length],s=t.symbol;
- const md=MODE,k=await get(`klines?symbol=${s}&interval=1m&limit=40`);if(md!=MODE)return;K[s]=k;seen++;
- const c=k.map(x=>+x[4]),l=k.slice(-6,-1),buyers=l.reduce((a,x)=>a+ +x[9],0)/(l.reduce((a,x)=>a+ +x[5],0)||1),b=book[s];
- const f={VOLUME:+t.quoteVolume>1e7,SPREAD:!!b&&(b[1]-b[0])/b[1]<.001,MOMENTUM:c.at(-1)/c.at(-16)>1.008,TREND:ema(c,9)>ema(c,21),BUYERS:buyers>.55,"NOT PUMPED":+t.priceChangePercent<25};
- const n=Object.values(f).filter(Boolean).length;cand={s,f,n};sig=[{s,n,fail:Object.keys(f).find(x=>!f[x]),buyers},...sig.filter(x=>x.s!=s)].slice(0,10);
+function score(c){const last=c.at(-1),dir=ema(c.slice(-30),9)>ema(c.slice(-30),21)?1:-1,d=c.slice(-15).map((v,i,a)=>i?v-a[i-1]:0),up=d.reduce((a,v)=>a+Math.max(v,0),0),rsi=100*up/(d.reduce((a,v)=>a+Math.abs(v),0)||1),prev=c.slice(-11,-1),
+ range=n=>{const x=c.slice(-n);return Math.max(...x)-Math.min(...x)},r=dir>0?rsi:100-rsi;
+ return{dir,f:{TREND:(last-ema(c,50))*dir>0,MOMENTUM:(last-c.at(-6))*dir>0,RSI:r>55&&r<80,BREAKOUT:dir>0?last>Math.max(...prev):last<Math.min(...prev),VOLATILITY:range(10)>range(40)*.3,CANDLE:(last-c.at(-2))*dir>0}}}
+async function scan(){if(lock||!uni.length)return;const md=MODE,s=uni[idx++%uni.length];
+ const k=(await data({ticks_history:s,end:"latest",count:60,style:"candles",granularity:60})).candles;
+ if(md!=MODE||lock||!k||k.length<50)return;seen++;K[s]=k.map(x=>[x.epoch,x.open,x.high,x.low,x.close]);
+ const{dir,f}=score(k.map(x=>+x.close)),n=Object.values(f).filter(Boolean).length;cand={s,f,n,dir};
+ sig=[{s,n,fail:Object.keys(f).find(x=>!f[x]),buyers:n/6},...sig.filter(x=>x.s!=s)].slice(0,10);
  const last=[...S.done].reverse().find(d=>d.s==s);
- if(run&&n>=(MODE=="demo"?3:6)&&px[s]&&!(last&&Date.now()-last.t<(MODE=="demo"?5e3:9e5))&&equity()>S.dayEq*(1-CFG.dayLoss))buy(s)}
-async function tick(){if(lock)return;const md=MODE,bk=await get("ticker/bookTicker");if(md!=MODE||lock)return;bk.forEach(b=>{book[b.symbol]=[+b.bidPrice,+b.askPrice];px[b.symbol]=+b.bidPrice});
- const day=new Date().toISOString().slice(0,10);if(S.day!=day){S.day=day;S.dayEq=equity()}
- for(const[s,p]of Object.entries(S.pos)){const x=px[s];if(!x)continue;p.h.push(x);if(p.h.length>120)p.h.shift();p.peak=Math.max(p.peak,x);
-  if(p.peak>p.entry*(1+CFG.arm))p.stop=Math.max(p.stop,p.peak*(1-CFG.trail));
-  if(x<=p.stop)sell(s,"stop");else if(Date.now()-p.t>(MODE=="demo"?15e3:CFG.maxHold))sell(s,"time")}
+ if(run&&n>=5&&!(last&&Date.now()-last.t<9e5)&&equity()>S.dayEq*(1-CFG.dayLoss))await buy(s,dir,+k.at(-1).close)}
+async function buy(s,dir,price){const stake=Math.max(1,+$("stake").value||1),max=Math.min(12,+$("open").value||3);
+ if(busy.has(s)||S.pos[s]||stake>S.bal||Object.keys(S.pos).length+busy.size>=max)return;busy.add(s);
+ try{const m=await multOf(s);if(m&&run&&!lock){const p={stake,dir,m,entry:price,pnl:0,peak:0,t:Date.now(),h:[0]};
+  if(MODE!="paper"){const q=await trade({proposal:1,amount:stake,basis:"stake",contract_type:dir>0?"MULTUP":"MULTDOWN",currency:cur,underlying_symbol:s,multiplier:m,limit_order:{stop_loss:+(stake*CFG.sl).toFixed(2),take_profit:+(stake*CFG.tp).toFixed(2)}});
+   const b=(await trade({buy:q.proposal.id,price:stake})).buy;p.id=b.contract_id;p.stake=+b.buy_price}
+  S.bal-=p.stake;S.pos[s]=p;S.bets.push(p.stake);save()}}
+ catch(e){$("msg").textContent=nm(s)+": "+e.message}busy.delete(s)}
+function closed(s,pnl,why){const p=S.pos[s];if(!p)return;S.bal+=p.stake+pnl;S.done.push({s,pnl,why,t:Date.now()});delete S.pos[s];fx.push({s,pnl,t:performance.now()});save()}
+async function sell(s,why){const p=S.pos[s];if(!p||busy.has(s))return;busy.add(s);
+ try{if(MODE=="paper")closed(s,p.pnl,why);else{const r=(await trade({sell:p.id,price:0})).sell;closed(s,+r.sold_for-p.stake,why)}}
+ catch(e){$("msg").textContent=nm(s)+": "+e.message}busy.delete(s)}
+async function tick(){if(lock)return;const md=MODE,day=new Date().toISOString().slice(0,10);if(S.day!=day){S.day=day;S.dayEq=equity()}
+ for(const[s,p]of Object.entries(S.pos)){if(busy.has(s))continue;let why="";
+  try{if(md=="paper"){const h=(await data({ticks_history:s,end:"latest",count:1,style:"ticks"})).history;px[s]=+h.prices[0];p.pnl=Math.max(-p.stake,p.stake*p.m*p.dir*(px[s]/p.entry-1));
+     if(p.pnl<=-p.stake*CFG.sl)why="stop";if(p.pnl>=p.stake*CFG.tp)why="target"}
+   else{const o=(await trade({proposal_open_contract:1,contract_id:p.id})).proposal_open_contract;if(md!=MODE||lock)return;
+     if(o.is_sold){closed(s,+o.profit,"Deriv");continue}p.pnl=+o.profit||0}
+  }catch(e){$("msg").textContent=e.message;continue}
+  if(md!=MODE||lock)return;p.h.push(p.pnl);if(p.h.length>120)p.h.shift();p.peak=Math.max(p.peak,p.pnl);
+  if(p.peak>=p.stake*CFG.arm&&p.pnl<=p.peak-p.stake*CFG.trail)why="trail";if(Date.now()-p.t>CFG.hold)why="time";if(why)await sell(s,why)}
  S.curve.push(equity());if(S.curve.length>600)S.curve.shift();save();draw()}
 function cv(id){const c=$(id),w=c.clientWidth,h=+(c.dataset.h||=c.getAttribute("height")),g=c.getContext("2d");c.width=w*2;c.height=h*2;c.style.height=h+"px";g.scale(2,2);g.font="9px system-ui";g.textAlign="center";return[g,w,h]}
 function line(g,a,x,y,w,h,color){const lo=Math.min(...a),r=Math.max(...a)-lo||1;g.beginPath();a.forEach((v,i)=>g.lineTo(x+i*w/Math.max(a.length-1,1),y+h-(v-lo)/r*h));g.strokeStyle=color;g.lineWidth=2;g.stroke()}
 function coin(g,s,x,y,r=11){g.fillStyle=col(s);g.beginPath();g.arc(x,y,r,0,7);g.fill();g.fillStyle="#fff";g.textAlign="center";g.fillText(nm(s).slice(0,r>8?4:1),x,y+3)}
-function draw(){const e=equity(),d=e-CFG.start,open=Object.entries(S.pos),won=S.done.filter(x=>x.pnl>0).length;
- $("eq").textContent="$"+e.toFixed(2);$("pnl").innerHTML=`<b class=${cls(d)}>${money(d)}</b> from $${CFG.start}`;
+function draw(){const e=equity(),d=e-S.start,open=Object.entries(S.pos),won=S.done.filter(x=>x.pnl>0).length;
+ $("eq").textContent="$"+e.toFixed(2);$("pnl").innerHTML=`<b class=${cls(d)}>${money(d)}</b> from $${S.start}`;
  $("stats").textContent=`won ${won}/${S.done.length}\nwin rate ${S.done.length?Math.round(won/S.done.length*100):0}%\nholding ${open.length}/${CFG.arms}`;
  let[g,w,h]=cv("curve");line(g,S.curve,2,5,w-4,h-10,d<0?"#e0344c":"#14a366");
- $("seen").textContent=seen+" scanned";$("pool").innerHTML=sig.map(x=>`<div style="background:${x.n==6?"#e3f7ec":"#fff"}"><b style="color:${col(x.s)}">${nm(x.s)}</b><br><span class=${x.n==6?"g":"r"}>${x.n==6?"PASS":"NO "+x.fail}</span></div>`).join("");
+ $("seen").textContent=seen+" scanned";$("pool").innerHTML=sig.map(x=>`<div style="background:${x.n>=5?"#e3f7ec":"#fff"}"><b style="color:${col(x.s)}">${nm(x.s)}</b><br><span class=${x.n>=5?"g":"r"}>${x.n>=5?"PASS":"NO "+x.fail}</span></div>`).join("");
  if(cand){$("cand").textContent=nm(cand.s)+" "+cand.n+"/6";$("sw").innerHTML=Object.entries(cand.f).map(([k,v])=>`<div class="${v?"on":""}"><i></i>${k}</div>`).join("")}
- const ret=([s,p])=>(px[s]||p.entry)/p.entry-1,lead=[...open].sort((a,b)=>ret(b)-ret(a))[0];
- [g,w,h]=cv("trail");$("lead").textContent=lead?`${nm(lead[0])} ${(ret(lead)*100).toFixed(2)}% · stop ${((lead[1].stop/lead[1].entry-1)*100).toFixed(2)}%`:"waiting";
+ const ret=([s,p])=>p.pnl/p.stake,lead=[...open].sort((a,b)=>ret(b)-ret(a))[0];
+ [g,w,h]=cv("trail");$("lead").textContent=lead?`${nm(lead[0])} ${(ret(lead)*100).toFixed(2)}% · ${lead[1].dir>0?"UP":"DOWN"}`:"waiting";
  if(lead)line(g,lead[1].h,5,10,w-10,h-20,"#14a366");
  const z=S.done.at(-1);$("nx").textContent=S.done.length+" stamped";if(z&&$("stamp").dataset.n!=S.done.length)$("stamp").dataset.n=S.done.length,$("stamp").innerHTML=`<b>${nm(z.s)}</b><div class=${cls(z.pnl)} style="font-size:22px">${money(z.pnl)}</div><b class=${cls(z.pnl)} style="border:2px solid;padding:2px 10px;display:inline-block;transform:rotate(-8deg)">SOLD · ${z.why}</b>`;
  [g,w,h]=cv("dial");sig.slice(0,8).forEach((x,i)=>{const a=i/8*6.28;coin(g,x.s,w/2+Math.cos(a)*55,h/2+Math.sin(a)*55);g.fillStyle="#111";g.fillText(Math.round(x.buyers*100)+"%",w/2+Math.cos(a)*30,h/2+Math.sin(a)*30+3)});
  $("bet").textContent=S.bets.length?"$"+S.bets.at(-1).toFixed(2):"—";[g,w,h]=cv("bets");const bs=S.bets.slice(-14),m=Math.max(...bs,1);bs.forEach((v,i)=>{g.fillStyle="#2f6bff";g.fillRect(i*w/14,h-v/m*h,w/14-3,v/m*h)});
  [g,w,h]=cv("fast");sig.slice(0,3).forEach((x,i)=>{const k=K[x.s].slice(-24),lo=Math.min(...k.map(c=>+c[3])),r=Math.max(...k.map(c=>+c[2]))-lo||1,W=w/3,y=v=>85-(v-lo)/r*75;
   k.forEach((c,j)=>{const X=i*W+4+j*(W-8)/24;g.fillStyle=+c[4]>=+c[1]?"#14a366":"#e0344c";g.fillRect(X+1.5,y(+c[2]),1,y(+c[3])-y(+c[2]));g.fillRect(X,y(Math.max(+c[1],+c[4])),4,Math.abs(y(+c[1])-y(+c[4]))||1)});coin(g,x.s,i*W+W/2,h-12)});
- [g,w,h]=cv("lifts");open.forEach((o,i)=>{const x=(i+.5)*w/12,r=ret(o),y=Math.max(14,Math.min(h-24,h*.6-r*2500));g.fillStyle=r<0?"#fbe0e4":"#dcf3e6";g.fillRect(x-9,Math.min(y,h*.6),18,Math.abs(y-h*.6));coin(g,o[0],x,y);g.fillStyle="#111";g.fillText((r*100).toFixed(1)+"%",x,h-3)});
+ [g,w,h]=cv("lifts");open.forEach((o,i)=>{const x=(i+.5)*w/12,r=ret(o),y=Math.max(14,Math.min(h-24,h*.6-r*100));g.fillStyle=r<0?"#fbe0e4":"#dcf3e6";g.fillRect(x-9,Math.min(y,h*.6),18,Math.abs(y-h*.6));coin(g,o[0],x,y);g.fillStyle="#111";g.fillText((r*100).toFixed(1)+"%",x,h-3)});
  [g,w,h]=cv("stacks");$("ns").textContent=S.done.length+" coins";S.done.slice(-168).forEach((x,i)=>{const X=12+(i/14|0)*(w-24)/11,Y=h-12-(i%14)*16;coin(g,x.s,X,Y,7);g.fillStyle=x.pnl<0?"#e0344c":"#14a366";g.fillRect(X+8,Y-6,3,12)});
  const sum=f=>S.done.filter(x=>f(x.pnl)).reduce((a,x)=>a+x.pnl,0);$("tot").innerHTML=`<b class=g>${money(sum(v=>v>0))} won</b> &nbsp; <b class=r>${money(sum(v=>v<0))} lost</b>`}
 const tips=[];
 function octo(t){const d=$("d"),c=$("fx"),W=d.clientWidth,H=d.clientHeight,g=c.getContext("2d");if(c.width!=W||c.height!=H){c.width=W;c.height=H}g.clearRect(0,0,W,H);
  const st=$("stage");if(st.offsetWidth&&S){const x=st.offsetLeft+st.offsetWidth/2,y=st.offsetTop+st.offsetHeight/2,open=Object.entries(S.pos),z=Math.min(1,st.offsetWidth/350,st.offsetHeight/380),now=performance.now();
-  fx=fx.filter(f=>now-f.t<1600);const ret=([s,p])=>(px[s]||p.entry)/p.entry-1,lead=[...open].sort((a,b)=>ret(b)-ret(a))[0];
+  fx=fx.filter(f=>now-f.t<1600);const ret=([s,p])=>p.pnl/p.stake,lead=[...open].sort((a,b)=>ret(b)-ret(a))[0];
   for(let i=0;i<12;i++){const o=open[i],a=i/12*6.283+.26,w=Math.sin(t/500+i*2),r=o?1:.75;
    let tx=x+Math.cos(a+w*.08)*(150+w*12)*r*z,ty=y+Math.sin(a+w*.08)*(165+w*10)*r*z;
    if(o&&o==lead){const e=$("trail");tx=e.offsetLeft+e.offsetWidth-5;ty=e.offsetTop+30}
@@ -134,21 +129,19 @@ function octo(t){const d=$("d"),c=$("fx"),W=d.clientWidth,H=d.clientHeight,g=c.g
   fx.forEach((f,i)=>{const u=(now-f.t)/1600,n=$("stacks"),X=x+(i%3-1)*70,Y=y+40-u*80;g.globalAlpha=1-u*u;g.fillStyle=f.pnl<0?"#e0344c":"#0a9f60";g.fillRect(X-32,Y-12,64,20);g.fillStyle="#fff";g.font="bold 13px system-ui";g.textAlign="center";g.fillText(money(f.pnl),X,Y+3);g.font="9px system-ui";g.globalAlpha=1;
    coin(g,f.s,x+(n.offsetLeft+n.offsetWidth/2-x)*u,y+(n.offsetTop+n.offsetHeight-30-y)*u*u,10)})}
  requestAnimationFrame(octo)}
-const loop=(f,ms)=>(async function r(){try{await f()}catch(e){$("msg").textContent=e.message}setTimeout(r,MODE=="demo"?ms/8:ms)})();
+const loop=(f,ms)=>(async function r(){try{await f()}catch(e){$("msg").textContent=e.message}setTimeout(r,ms)})();
+const load=()=>{S=JSON.parse(localStorage.getItem(skey()))||fresh()};
 $("go").onclick=()=>{run=!run;$("go").textContent=run?"PAUSE BUYS":"START"};
 $("stop").onclick=()=>{run=false;$("go").textContent="START";Object.keys(S.pos).forEach(s=>sell(s,"manual"))};
-function load(m){MODE=m;CFG.start=m=="demo"?33:100;px={};book={};uni=[];sig=[];cand=null;K={};fx=[];$("mode").textContent=m.toUpperCase();S=m!="demo"&&JSON.parse(localStorage.getItem("octo_"+m))||fresh();delete $("stamp").dataset.n;$("stamp").textContent="—"}
-$("con").onclick=async()=>{const m=$("sel").value;if(busy.size)return;
- run=false;$("go").textContent="START";
- if(m=="paper"||m=="demo"){MAX=1e9;load(m);$("msg").textContent=m+" mode";if(m=="demo"){run=true;$("go").textContent="PAUSE BUYS";universe()}else universe();return}
- key=$("key").value.trim();sec=$("sec").value.trim();if(!key||!sec){$("msg").textContent="enter both keys";return}
- if(m=="live"&&prompt("Real money. Type LIVE to continue")!="LIVE")return;
- if(ws){ws.onclose=null;ws.close();ws=null}
- if(lock)return;const old=MODE,keep=S;lock=true;S=fresh();MODE=m;
- try{const acc=await api("account.status",{},true);MAX=Math.max(6,+$("max").value||15);load(m);lock=false;universe();
-  const u=acc.balances.find(b=>b.asset=="USDT");$("msg").textContent="connected · "+(+(u?.free||0)).toFixed(2)+" USDT free";$("sec").value=""}
- catch(e){MODE=old;S=keep;lock=false;ws&&ws.close();ws=null;$("msg").textContent=e.message}};
-load("demo");$("sel").value="demo";run=true;$("go").textContent="PAUSE BUYS";$("msg").textContent="DEMO: invented prices, not real results";
-if(["testnet","live"].some(m=>Object.keys(JSON.parse(localStorage.getItem("octo_"+m))?.pos||{}).length))$("msg").textContent="Open testnet/live positions saved: reconnect to manage them";
-loop(universe,6e4);loop(scan,1500);loop(tick,3000);requestAnimationFrame(octo);
+$("con").onclick=async()=>{const m=$("sel").value;if(lock||busy.size){$("msg").textContent="busy, try again";return}
+ if(m=="real"&&prompt("Real money. Type REAL to continue")!="REAL")return;
+ run=false;$("go").textContent="START";const old=[MODE,acct,S,trade,app,tok];lock=true;S=fresh();MODE=m;
+ try{if(m=="paper"){trade=null;load()}else{app=$("app").value.trim();tok=$("tok").value.trim();acct=$("acct").value.trim();
+   if(!app||!tok||!acct)throw Error("enter App ID, token and account ID");
+   trade=sock(otp);const b=(await trade({balance:1})).balance;cur=b.currency;load();S.bal=+b.balance;
+   if(!localStorage.getItem(skey())){S.start=S.dayEq=S.bal;S.curve=[S.bal]}$("tok").value=""}
+  old[3]&&old[3].close();$("mode").textContent=m.toUpperCase();$("msg").textContent=m+" connected. Press START";$("stamp").textContent="—";delete $("stamp").dataset.n;fx=[];lock=false;save()}
+ catch(e){trade&&trade!=old[3]&&trade.close();[MODE,acct,S,trade,app,tok]=old;lock=false;$("msg").textContent=e.message.includes("fetch")?"Browser could not reach Deriv login":e.message}};
+load();$("mode").textContent="PAPER";
+loop(universe,6e5);loop(scan,1200);loop(tick,2500);setInterval(()=>{data({ping:1}).catch(()=>{});trade&&!lock&&trade({ping:1}).catch(()=>{})},3e4);requestAnimationFrame(octo);
 </script>
