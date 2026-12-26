@@ -30,15 +30,15 @@ button{flex:1;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:
   <label>Mode</label><select id="mode"><option value="paper">Paper (no orders)</option><option value="demo">Deriv DEMO account</option><option value="real">Deriv LIVE account (real money)</option></select>
   <div id="dbox" style="display:none;margin-top:8px">
     <div class="grid">
-      <div><label>App ID (from developers.deriv.com – PAT app)</label><input id="app" autocomplete="off" placeholder="new App ID"></div>
-      <div style="grid-column:span 2"><label>API token (PAT, trade scope)</label><input id="pat" type="password" autocomplete="off" placeholder="paste token"></div>
+      <div><label>App ID (PAT app)</label><input id="app" autocomplete="off"></div>
+      <div style="grid-column:span 2"><label>API token (PAT, trade scope)</label><input id="pat" type="password" autocomplete="off"></div>
       <div><label>Symbol</label><input id="sym" value="cryBTCUSD"></div>
       <div><label>Stake (USD)</label><input id="stake" type="number" value="5"></div>
-      <div><label>Multiplier</label><input id="mult" type="number" value="100"></div>
-      <div><label>Take profit (USD)</label><input id="dtp" type="number" step="0.1" value="0.5"></div>
-      <div><label>Stop loss (USD)</label><input id="dsl" type="number" step="0.1" value="1.5"></div>
+      <div><label>Multiplier</label><input id="mult" type="number" value="50"></div>
+      <div><label>Take profit (USD)</label><input id="dtp" type="number" step="0.1" value="1.0"></div>
+      <div><label>Stop loss (USD)</label><input id="dsl" type="number" step="0.1" value="0.8"></div>
     </div>
-    <div class="mu" id="cost" style="margin-top:6px">Max positions, loss limit and direction come from the settings below. Commission appears here after the first quote.</div>
+    <div class="mu" id="cost" style="margin-top:6px">Max positions, loss limit and direction come from the settings below.</div>
     <div class="row"><button id="closeAll">Close all Deriv trades</button></div>
   </div>
 </div>
@@ -59,21 +59,15 @@ button{flex:1;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:
     <div><label>Win rate</label><b id="wr">--</b></div>
     <div><label>Net P/L</label><b id="net">0.00</b></div>
     <div><label>Max drawdown</label><b id="dd">0.00</b></div>
-    <div><label>Spread paid</label><b id="sp">0.00</b></div>
+    <div><label>Commission</label><b id="sp">0.00</b></div>
   </div>
   <div class="mu" id="be" style="margin-top:8px"></div>
 </div>
 
 <div class="card">
   <div class="grid">
-    <div><label>Price source</label><select id="src"><option value="live">Live Binance BTCUSDT</option><option value="test">Random test prices</option></select></div>
-    <div><label>Lot</label><input id="lot" type="number" step="0.01" value="0.40"></div>
-    <div><label>Spread ($ price)</label><input id="spread" type="number" step="0.1" value="1.5"></div>
-    <div><label>Take profit ($ price)</label><input id="tp" type="number" value="8"></div>
-    <div><label>Stop loss (0 = none)</label><input id="sl" type="number" value="24"></div>
     <div><label>Max positions</label><input id="max" type="number" value="2"></div>
-    <div><label>Loss limit (USD)</label><input id="lim" type="number" value="50"></div>
-    <div><label>Start balance</label><input id="start" type="number" value="13500"></div>
+    <div><label>Loss limit (USD)</label><input id="lim" type="number" value="30"></div>
     <div><label>Direction</label><select id="dir"><option value="mom">Momentum</option><option value="buy">Buy only</option><option value="sell">Sell only</option></select></div>
   </div>
 </div>
@@ -84,118 +78,18 @@ button{flex:1;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:
 <script>
 const $=id=>document.getElementById(id);
 const num=id=>Math.max(0,parseFloat($(id).value)||0);
-let S,cfg,ws=null,timer=null,watch=null,running=false,lastTick=0,testPx=85000;
+let D=null,running=false;
 
-function fresh(){
-  const start=num('start');
-  return {start,bal:start,open:[],hist:[],mids:[],wins:0,losses:0,peak:start,dd:0,spread:0,lastOpen:0,bid:0,ask:0};
-}
-function readCfg(){
-  return {lot:num('lot'),spread:num('spread'),tp:num('tp'),sl:num('sl'),max:Math.floor(num('max')),lim:num('lim'),dir:$('dir').value};
-}
-const pnl=p=>(p.side==='buy'?S.bid-p.entry:p.entry-S.ask)*cfg.lot;
-const floating=()=>S.open.reduce((a,p)=>a+pnl(p),0);
-
-function close(p,why){
-  const v=pnl(p);
-  S.bal+=v; v>0?S.wins++:S.losses++;
-  S.hist.unshift({side:p.side,entry:p.entry,exit:p.side==='buy'?S.bid:S.ask,v,why});
-  S.open.splice(S.open.indexOf(p),1);
-}
-
-function onPrice(mid,now){
-  lastTick=now;
-  S.bid=mid-cfg.spread/2; S.ask=mid+cfg.spread/2;
-  S.mids.push(mid); if(S.mids.length>20)S.mids.shift();
-  for(const p of [...S.open]){
-    const move=p.side==='buy'?S.bid-p.entry:p.entry-S.ask;
-    if(move>=cfg.tp)close(p,'TP');
-    else if(cfg.sl>0&&move<=-cfg.sl)close(p,'SL');
-  }
-  const eq=S.bal+floating();
-  S.peak=Math.max(S.peak,eq); S.dd=Math.max(S.dd,S.peak-eq);
-  if(cfg.lim>0&&S.start-eq>=cfg.lim){
-    [...S.open].forEach(p=>close(p,'LIMIT'));
-    stop('Loss limit hit. Stopped.');
-  } else if(S.open.length<cfg.max&&S.mids.length>=20&&now-S.lastOpen>=1000){
-    const side=cfg.dir==='mom'?(mid>=S.mids[0]?'buy':'sell'):cfg.dir;
-    S.open.push({side,entry:side==='buy'?S.ask:S.bid});
-    S.spread+=cfg.spread*cfg.lot; S.lastOpen=now;
-  }
-}
-
-const f=v=>v.toFixed(2);
-const col=(el,v)=>el.className=(el.id==='float'?'big ':'')+(v>0?'pos':v<0?'neg':'');
-function render(){
-  const fl=floating(),net=S.bal-S.start,n=S.wins+S.losses;
-  $('float').textContent=f(fl)+' USD'; col($('float'),fl);
-  $('bal').textContent=f(S.bal); $('eq').textContent=f(S.bal+fl);
-  $('quote').textContent=S.bid?'Bid '+f(S.bid)+'  Ask '+f(S.ask):'--';
-  $('n').textContent=n; $('wl').textContent=S.wins+' / '+S.losses;
-  $('wr').textContent=n?(100*S.wins/n).toFixed(1)+'%':'--';
-  $('net').textContent=f(net); col($('net'),net);
-  $('dd').textContent=f(S.dd); $('sp').textContent=f(S.spread);
-  const c=readCfg();
-  $('be').textContent=c.sl>0?'Win rate needed to break even: about '+(100*c.sl/(c.sl+c.tp)).toFixed(1)+'%':'No stop loss: the win rate will look high while losing trades stay open. Watch equity, not balance.';
-  $('open').innerHTML=S.open.map(p=>{const v=pnl(p);return `<div class="row"><span>${p.side.toUpperCase()} ${cfg.lot} <span class="mu">${f(p.entry)} → ${f(p.side==='buy'?S.bid:S.ask)}</span></span><b class="${v>0?'pos':'neg'}">${f(v)}</b></div>`}).join('')||'<div class="mu">None</div>';
-  $('log').innerHTML=S.hist.slice(0,100).map(t=>`<div class="row"><span>${t.side.toUpperCase()} ${f(t.entry)} → ${f(t.exit)} <span class="mu">${t.why}</span></span><b class="${t.v>0?'pos':'neg'}">${f(t.v)}</b></div>`).join('');
-}
-
-function connect(i){
-  const urls=['wss://stream.binance.com:9443/ws/btcusdt@bookTicker','wss://data-stream.binance.vision/ws/btcusdt@bookTicker'];
-  let sock;
-  try{sock=new WebSocket(urls[i%2])}
-  catch(err){stop('Live feed blocked here. Open the file in Chrome or Safari, or pick test prices.');return}
-  ws=sock;
-  let last=0;
-  sock.onopen=()=>{if(sock===ws)$('status').textContent='Connected, collecting prices'};
-  sock.onmessage=e=>{
-    if(!running||sock!==ws)return;
-    const now=Date.now(); if(now-last<250)return; last=now;
-    const d=JSON.parse(e.data);
-    $('status').textContent='Running on live prices';
-    onPrice((+d.b+ +d.a)/2,now); render();
-  };
-  sock.onclose=()=>{
-    if(!running||sock!==ws)return;
-    $('status').textContent='Feed lost, reconnecting';
-    setTimeout(()=>{if(running&&sock===ws)connect(i+1)},2000);
-  };
-}
-
-function setLocked(v){document.querySelectorAll('input,select').forEach(e=>e.disabled=v)}
-function start(){
-  cfg=readCfg();
-  if(!cfg.lot||!cfg.tp||!cfg.max){$('status').textContent='Lot, take profit and max positions must be above 0';return}
-  running=true; setLocked(true); $('go').textContent='Stop'; S.mids=[]; lastTick=Date.now();
-  if($('src').value==='live'){
-    $('status').textContent='Connecting'; connect(0);
-    watch=setInterval(()=>{if(Date.now()-lastTick>8000)$('status').textContent='No prices arriving. Open this file in Chrome or Safari, or pick test prices.'},2000);
-  } else {
-    $('status').textContent='Running on RANDOM test prices';
-    let t=Date.now();
-    timer=setInterval(()=>{if(!running)return;t+=250;testPx+=(Math.random()-.5)*6;onPrice(testPx,t);render()},100);
-  }
-}
-function stop(msg){
-  running=false; clearInterval(timer); clearInterval(watch);
-  if(ws){const s=ws;ws=null;s.close()}
-  setLocked(false); $('go').textContent='Start'; $('status').textContent=msg||'Stopped';
-}
-function reset(){stop();S=fresh();cfg=readCfg();render()}
-
-window.addEventListener('error',e=>{$('status').textContent='Error: '+e.message+(e.lineno?' (line '+e.lineno+')':'')});
-
-/* ---------- Deriv demo / live ---------- */
-const API='https://api.derivws.com/trading/v1/options';
-let D=null;
 const isD=()=>$('mode').value!=='paper';
 const say=m=>$('status').textContent=m;
+const f=v=>v.toFixed(2);
+
+const API='https://api.derivws.com/trading/v1/options';
 
 async function rest(path,method){
   const r=await fetch(API+path,{method,headers:{'Authorization':'Bearer '+$('pat').value.trim(),'Deriv-App-ID':$('app').value.trim()}});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(r.status===401?'401 login rejected. Create a NEW PAT App ID + token at developers.deriv.com (legacy IDs/tokens do not work). Token needs trade scope.':j.errors?.[0]?.message||'HTTP '+r.status);
+  if(!r.ok)throw new Error(r.status===401?'401 login rejected. Check App ID (PAT) + token from developers.deriv.com':j.errors?.[0]?.message||'HTTP '+r.status);
   return j;
 }
 function ask(msg){
@@ -205,57 +99,49 @@ function ask(msg){
     D.ws.send(JSON.stringify({...msg,req_id:id}));
   });
 }
-async function dStart(){
-  const mode=$('mode').value;
-  if(D&&D.open.size){
-    if(D.halted){halt();return say('Loss limit hit. Close the open trades first.')}
-    D.cfg={...dCfg(),sym:D.cfg.sym}; D.run=true; D.fails=0; lockD(true); say('Running on '+mode.toUpperCase()); return;
-  }
-  if(D)dDrop();
-  const cfg=dCfg();
-  if(!$('app').value.trim()||!$('pat').value.trim())return say('Enter your Deriv App ID and API token');
-  if(!(cfg.stake>0&&cfg.mult>0&&cfg.tp>0&&cfg.sl>0&&cfg.max>0&&cfg.lim>0))return say('Stake, multiplier, TP, SL, max positions and loss limit must all be above 0');
-  if(cfg.sl>cfg.stake)return say('Stop loss cannot be more than the stake');
-  if(mode==='real'&&prompt('REAL MONEY. Losses are real. Type LIVE to continue.')!=='LIVE')return say('Live mode cancelled');
-  lockD(true); say('Logging in');
-  try{
-    const list=(await rest('/accounts','GET')).data||[];
-    const acc=list.find(a=>a.account_type===mode&&(!a.status||a.status==='active'));
-    if(!acc)throw new Error('No active '+mode+' options account found');
-    const url=(await rest('/accounts/'+encodeURIComponent(acc.account_id)+'/otp','POST')).data.url;
-    if(!url.includes('/ws/'+mode))throw new Error('Deriv returned the wrong account type');
-    const sock=new WebSocket(url);
-    D={ws:sock,mode,cfg,id:acc.account_id,cur:acc.currency,bal:+acc.balance,req:0,wait:{},open:new Map(),hist:[],ticks:[],
-       run:false,busy:false,halted:false,pnl:0,peak:0,dd:0,comm:0,wins:0,losses:0,last:0,fails:0,ping:null};
-    await new Promise((res,rej)=>{sock.onopen=res;sock.onerror=()=>rej(new Error('WebSocket failed'))});
-    sock.onmessage=e=>dMsg(sock,JSON.parse(e.data));
-    sock.onclose=()=>{
-      if(!D||D.ws!==sock)return;
-      clearInterval(D.ping); const n=D.open.size; D=null; running=false; lockD(false); $('go').textContent='Start';
-      say('Disconnected. '+(n?n+' trade(s) may still be open with their TP/SL. ':'')+'Check your Deriv account before restarting.');
-    };
-    D.ping=setInterval(()=>sock.readyState===1&&sock.send('{"ping":1}'),30000);
-    const port=await ask({portfolio:1});
-    const old=(port.portfolio?.contracts||[]).filter(c=>String(c.contract_type).startsWith('MULT')&&(c.underlying_symbol||c.symbol)===cfg.sym);
-    if(old.length)throw new Error(old.length+' '+cfg.sym+' trade(s) already open. Close them in Deriv first.');
-    await ask({balance:1,subscribe:1});
-    await ask({ticks:cfg.sym,subscribe:1});
-    D.run=true; say('Running on '+mode.toUpperCase()+' '+D.id);
-  }catch(err){
-    dDrop(); running=false; $('go').textContent='Start';
-    say('Error: '+err.message);
-  }
-}
+
 function dCfg(){
   return {sym:$('sym').value.trim(),stake:num('stake'),mult:num('mult'),tp:num('dtp'),sl:num('dsl'),
           max:Math.floor(num('max')),lim:num('lim'),dir:$('dir').value};
 }
-function dDrop(){
-  if(D){clearInterval(D.ping);D.ws.onclose=null;D.ws.close();D=null}
-  lockD(false);
+
+async function dStart(){
+  if(D&&D.open.size){
+    if(D.halted){halt();return say('Loss limit hit. Close open trades first.')}
+    D.cfg=dCfg(); D.run=true; D.fails=0; lockD(true); say('Running on '+D.mode.toUpperCase()); return;
+  }
+  if(D)dDrop();
+  const cfg=dCfg();
+  if(!$('app').value.trim()||!$('pat').value.trim())return say('Enter App ID and token');
+  if(!(cfg.stake>0&&cfg.mult>0&&cfg.tp>0&&cfg.sl>0&&cfg.max>0))return say('Stake, multiplier, TP, SL and max positions must be > 0');
+  if(cfg.sl>cfg.stake)return say('Stop loss cannot exceed stake');
+  if($('mode').value==='real'&&prompt('REAL MONEY. Type LIVE to continue.')!=='LIVE')return say('Cancelled');
+
+  lockD(true); say('Logging in');
+  try{
+    const list=(await rest('/accounts','GET')).data||[];
+    const acc=list.find(a=>a.account_type===$('mode').value&&(!a.status||a.status==='active'));
+    if(!acc)throw new Error('No active '+$('mode').value+' account found');
+    const url=(await rest('/accounts/'+encodeURIComponent(acc.account_id)+'/otp','POST')).data.url;
+    const sock=new WebSocket(url);
+    D={ws:sock,mode:$('mode').value,cfg,id:acc.account_id,cur:acc.currency,bal:+acc.balance,req:0,wait:{},open:new Map(),hist:[],ticks:[],
+       run:false,busy:false,halted:false,pnl:0,peak:0,dd:0,comm:0,wins:0,losses:0,last:0,fails:0,ping:null,sideLock:null};
+    await new Promise((res,rej)=>{sock.onopen=res;sock.onerror=()=>rej(new Error('WebSocket failed'))});
+    sock.onmessage=e=>dMsg(sock,JSON.parse(e.data));
+    sock.onclose=()=>{if(!D||D.ws!==sock)return;clearInterval(D.ping);const n=D.open.size;D=null;running=false;lockD(false);$('go').textContent='Start';say('Disconnected. '+(n?n+' trade(s) may still be open.':'')+' Check Deriv.');};
+    D.ping=setInterval(()=>sock.readyState===1&&sock.send('{"ping":1}'),30000);
+    const port=await ask({portfolio:1});
+    const old=(port.portfolio?.contracts||[]).filter(c=>String(c.contract_type).startsWith('MULT')&&(c.underlying_symbol||c.symbol)===cfg.sym);
+    if(old.length)throw new Error(old.length+' open '+cfg.sym+' trade(s). Close them first.');
+    await ask({balance:1,subscribe:1});
+    await ask({ticks:cfg.sym,subscribe:1});
+    D.run=true; say('Running on '+D.mode.toUpperCase()+' '+D.id);
+  }catch(err){dDrop();running=false;$('go').textContent='Start';say('Error: '+err.message);}
 }
-function lockD(v){setLocked(v)}
-function halt(){running=false;if(D)D.run=false;setLocked(false);$('go').textContent='Start'}
+
+function dDrop(){if(D){clearInterval(D.ping);D.ws.onclose=null;D.ws.close();D=null}lockD(false)}
+function lockD(v){document.querySelectorAll('input,select').forEach(e=>e.disabled=v)}
+function halt(){running=false;if(D)D.run=false;lockD(false);$('go').textContent='Start'}
 
 function dMsg(sock,m){
   if(!D||D.ws!==sock)return;
@@ -273,6 +159,7 @@ function dUpdate(c){
   if(c.is_sold){
     D.open.delete(c.contract_id); D.pnl+=p.profit; p.profit>0?D.wins++:D.losses++;
     D.hist.unshift(p);
+    if(D.open.size===0)D.sideLock=null; // unlock direction when flat
   }
   dRisk();
 }
@@ -285,82 +172,81 @@ function dRisk(){
     say('Loss limit hit. Closing trades.'); dCloseAll();
   }
 }
-function dCloseAll(){
-  if(!D)return;
-  for(const id of D.open.keys())ask({sell:id,price:0}).catch(e=>say('CLOSE FAILED, check Deriv: '+e.message));
-}
+function dCloseAll(){if(!D)return;for(const id of D.open.keys())ask({sell:id,price:0}).catch(e=>say('CLOSE FAILED: '+e.message))}
+
 function dTick(q){
-  D.ticks.push(q); if(D.ticks.length>5)D.ticks.shift();
-  if(!D.run||D.busy||D.ticks.length<5||D.open.size>=D.cfg.max||Date.now()-D.last<5000)return;
-  dEnter(q);
+  D.ticks.push(q); if(D.ticks.length>12)D.ticks.shift();
+  if(!D.run||D.busy||D.ticks.length<8||D.open.size>=D.cfg.max||Date.now()-D.last<8000)return;
+
+  // Stronger momentum: last price vs average of last 8 ticks
+  const avg=D.ticks.slice(-8).reduce((a,b)=>a+b,0)/8;
+  const bias=q>avg+0.5?'buy':q<avg-0.5?'sell':null;
+  if(!bias)return;
+
+  // Direction lock: only trade the locked side (or lock it if flat)
+  if(D.sideLock&&D.sideLock!==bias)return;
+  if(!D.sideLock)D.sideLock=bias;
+
+  const side=D.cfg.dir==='mom'?bias:D.cfg.dir;
+  if(side!==bias)return;
+  dEnter(q,side);
 }
-async function dEnter(q){
+
+async function dEnter(q,side){
   const d=D,c=d.cfg; d.busy=true; d.last=Date.now();
-  const side=c.dir==='mom'?(q>=d.ticks[0]?'buy':'sell'):c.dir;
   try{
     const pr=(await ask({proposal:1,amount:c.stake,basis:'stake',contract_type:side==='buy'?'MULTUP':'MULTDOWN',currency:d.cur,
       multiplier:c.mult,underlying_symbol:c.sym,limit_order:{take_profit:c.tp,stop_loss:c.sl}})).proposal;
-    const comm=+pr.commission, size=c.stake*c.mult, spot=+pr.spot||q;
+    const comm=+pr.commission||0, size=c.stake*c.mult, spot=+pr.spot||q;
     if(Number.isFinite(comm)){
-      $('cost').textContent='Commission '+comm.toFixed(2)+' per trade. Price must move about '+((c.tp+comm)/size*spot).toFixed(0)+
-        ' for TP and '+(Math.max(0,c.sl-comm)/size*spot).toFixed(0)+' against you for SL.';
-      if(comm>=c.sl){d.run=false;halt();say('Stop loss is not above the commission. Raise it.');return}
+      $('cost').textContent='Commission '+comm.toFixed(2)+' per trade. Move ~'+((c.tp+comm)/size*spot).toFixed(0)+' for TP, ~'+(Math.max(0,c.sl-comm)/size*spot).toFixed(0)+' against for SL.';
+      if(comm>=c.sl){d.run=false;halt();say('SL too small vs commission');return}
     }
     if(D!==d||!d.run)return;
     const b=(await ask({buy:pr.id,price:+pr.ask_price})).buy;
-    d.fails=0; d.comm+=Number.isFinite(comm)?comm:0;
+    d.fails=0; d.comm+=comm;
     d.open.set(b.contract_id,{side,profit:0,entry:spot,spot});
     await ask({proposal_open_contract:1,contract_id:b.contract_id,subscribe:1});
   }catch(err){
     if(D!==d)return;
     say('Order problem: '+err.message);
-    if(++d.fails>=3||/did not reply/.test(err.message)){d.run=false;halt();say('Stopped: '+err.message+'. Check your Deriv account.')}
+    if(++d.fails>=3||/did not reply/.test(err.message)){d.run=false;halt();say('Stopped: '+err.message)}
   }finally{d.busy=false}
 }
+
 function dRender(){
   if(!D)return;
   const fl=dFloat(),n=D.wins+D.losses,net=D.pnl;
-  $('float').textContent=f(fl)+' '+D.cur; col($('float'),fl);
+  $('float').textContent=f(fl)+' '+D.cur; $('float').className='big '+(fl>0?'pos':fl<0?'neg':'');
   $('bal').textContent=f(D.bal); $('eq').textContent=f(D.pnl+fl);
   $('quote').textContent=D.ticks.length?D.cfg.sym+' '+D.ticks[D.ticks.length-1]:'--';
   $('n').textContent=n; $('wl').textContent=D.wins+' / '+D.losses;
   $('wr').textContent=n?(100*D.wins/n).toFixed(1)+'%':'--';
-  $('net').textContent=f(net); col($('net'),net); $('dd').textContent=f(D.dd); $('sp').textContent=f(D.comm);
-  $('be').textContent='Win rate needed to break even: about '+(100*D.cfg.sl/(D.cfg.sl+D.cfg.tp)).toFixed(1)+'%';
+  $('net').textContent=f(net); $('net').className=net>0?'pos':net<0?'neg':'';
+  $('dd').textContent=f(D.dd); $('sp').textContent=f(D.comm);
+  const be=D.cfg.sl>0?(100*D.cfg.sl/(D.cfg.sl+D.cfg.tp)).toFixed(1):'--';
+  $('be').textContent='Win rate needed to break even: about '+be+'%  |  Direction lock: '+(D.sideLock||'none');
   const line=(p,extra)=>`<div class="row"><span>${p.side.toUpperCase()} <span class="mu">${p.entry} ${extra}</span></span><b class="${p.profit>0?'pos':'neg'}">${f(p.profit)}</b></div>`;
   $('open').innerHTML=[...D.open.values()].map(p=>line(p,'→ '+p.spot)).join('')||'<div class="mu">None</div>';
   $('log').innerHTML=D.hist.slice(0,100).map(p=>line(p,'')).join('');
 }
+
 function modeChange(){
-  if(D&&D.open.size){$('mode').value=D.mode;return say('Close open Deriv trades before changing mode')}
-  dDrop(); reset();
+  if(D&&D.open.size){$('mode').value=D.mode;return say('Close open trades before changing mode')}
+  dDrop();
   const m=$('mode').value;
   $('dbox').style.display=m==='paper'?'none':'block';
-  $('tag').textContent=m==='paper'?'PAPER: no orders are sent.':m==='demo'?'DEMO: orders go to your Deriv demo account.':'LIVE: REAL MONEY orders go to your Deriv account.';
-  ['src','lot','spread','tp','sl','start'].forEach(id=>$(id).parentElement.style.display=m==='paper'?'':'none');
-  $('sp').previousElementSibling.textContent=m==='paper'?'Spread paid':'Commission';
-  $('eq').previousElementSibling.textContent=m==='paper'?'Equity':'Session P/L';
-  if(m!=='paper'){$('bal').textContent='--';$('eq').textContent='0.00';$('be').textContent=''}
+  $('tag').textContent=m==='paper'?'PAPER mode (not implemented in this version)':m==='demo'?'DEMO account':'LIVE – REAL MONEY';
+  if(m!=='paper'){$('bal').textContent='--';$('eq').textContent='0.00'}
 }
 
 $('go').onclick=()=>{
-  if(isD()){
-    if(running){running=false;if(D)D.run=false;setLocked(false);$('go').textContent='Start';say('No new trades. Open ones keep their TP/SL.');return}
-    running=true;$('go').textContent='Stop';dStart();return;
-  }
-  if(running){stop();return}
-  if(S.start!==num('start')||S.start-S.bal>=num('lim')&&num('lim')>0)S=fresh();
-  start(); render();
+  if(running){running=false;if(D)D.run=false;lockD(false);$('go').textContent='Start';say('Stopped – open trades keep TP/SL');return}
+  running=true;$('go').textContent='Stop';dStart();
 };
-$('reset').onclick=()=>{
-  if(!isD())return reset();
-  if(D&&D.open.size)return say('Close open trades before reset');
-  modeChange();
-};
+$('reset').onclick=()=>{if(D&&D.open.size)return say('Close open trades first');modeChange()};
 $('closeAll').onclick=()=>{if(D){D.run=false;halt();dCloseAll()}};
 $('mode').onchange=modeChange;
-['tp','sl'].forEach(id=>$(id).oninput=()=>{if(!running)render()});
-$('src').onchange=reset;
 modeChange();
 </script>
 </body>
