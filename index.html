@@ -100,7 +100,7 @@ const $=id=>document.getElementById(id);
 const num=id=>Math.max(0,parseFloat($(id).value)||0);
 let D=null,running=false;
 
-const PUB='wss://ws.derivws.com/websockets/v3?app_id=1089';
+const PUB='wss://api.derivws.com/trading/v1/options/ws/public';
 const API='https://api.derivws.com/trading/v1/options';
 const PAPER_BAL=1000;
 const TMAX=200;
@@ -154,13 +154,16 @@ function openSocket(d,url){
   const sock=new WebSocket(url);
   d.ws=sock;
   return new Promise((res,rej)=>{
+    const host=url.includes('/public')?'price feed':'trading connection';
+    const t=setTimeout(()=>rej(new Error('Deriv '+host+' timed out')),10000);
     sock.onopen=()=>{
+      clearTimeout(t);
       sock.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}dMsg(sock,m)};
       sock.onclose=()=>onClose(sock);
       d.ping=setInterval(()=>sock.readyState===1&&sock.send('{"ping":1}'),30000);
       res();
     };
-    sock.onerror=()=>rej(new Error('WebSocket failed'));
+    sock.onerror=()=>{clearTimeout(t);rej(new Error('Deriv '+host+' failed to open'))};
   });
 }
 function onClose(sock){
@@ -254,7 +257,7 @@ function dMsg(sock,m){
   if(w){clearTimeout(w.t);delete D.wait[m.req_id];m.error?w.rej(new Error(m.error.message)):w.res(m)}
   if(m.error){if(!w)say('Deriv: '+m.error.message);return}
   if(m.balance)D.bal=+m.balance.balance;
-  if(m.tick&&m.tick.symbol===D.cfg.sym)dTick(+m.tick.quote);
+  if(m.tick&&(m.tick.symbol||m.tick.underlying_symbol||D.cfg.sym)===D.cfg.sym)dTick(+m.tick.quote);
   if(m.proposal_open_contract)dUpdate(m.proposal_open_contract);
   dRender();
 }
