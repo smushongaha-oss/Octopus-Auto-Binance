@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BTC Scalper</title>
+<title>Deriv Scalper</title>
 <style>
 :root{--bg:#0e1014;--card:#171a21;--line:#272b35;--tx:#e8eaf0;--mu:#8b92a3;--up:#4c8dff;--dn:#ff5d6c;--ok:#2fc48d}
 *{box-sizing:border-box}
@@ -24,15 +24,79 @@ button{flex:1;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:
 </style>
 </head>
 <body>
-<h1>BTC Scalper</h1>
+<h1>Deriv Scalper</h1>
 <div class="tag" id="tag"></div>
 <div class="card">
-  <label>Mode</label><select id="mode"><option value="paper">Paper (no orders)</option><option value="demo">Deriv DEMO account</option><option value="real">Deriv LIVE account (real money)</option></select>
+  <label>Mode</label><select id="mode"><option value="paper">Paper (simulated on Deriv ticks, no orders)</option><option value="demo">Deriv DEMO account</option><option value="real">Deriv LIVE account (real money)</option></select>
+  <div style="margin-top:8px">
+    <label>Instrument (Deriv symbol)</label>
+    <select id="sym">
+      <optgroup label="Crypto">
+        <option value="cryBTCUSD">BTC/USD — cryBTCUSD</option>
+        <option value="cryETHUSD">ETH/USD — cryETHUSD</option>
+        <option value="cryLTCUSD">LTC/USD — cryLTCUSD</option>
+        <option value="cryBCHUSD">BCH/USD — cryBCHUSD</option>
+        <option value="cryXRPUSD">XRP/USD — cryXRPUSD</option>
+        <option value="crySOLUSD">SOL/USD — crySOLUSD</option>
+      </optgroup>
+      <optgroup label="Forex">
+        <option value="frxEURUSD">EUR/USD — frxEURUSD</option>
+        <option value="frxGBPUSD">GBP/USD — frxGBPUSD</option>
+        <option value="frxUSDJPY">USD/JPY — frxUSDJPY</option>
+        <option value="frxAUDUSD">AUD/USD — frxAUDUSD</option>
+        <option value="frxUSDCAD">USD/CAD — frxUSDCAD</option>
+        <option value="frxUSDCHF">USD/CHF — frxUSDCHF</option>
+        <option value="frxNZDUSD">NZD/USD — frxNZDUSD</option>
+        <option value="frxEURGBP">EUR/GBP — frxEURGBP</option>
+        <option value="frxEURJPY">EUR/JPY — frxEURJPY</option>
+        <option value="frxGBPJPY">GBP/JPY — frxGBPJPY</option>
+        <option value="frxAUDJPY">AUD/JPY — frxAUDJPY</option>
+      </optgroup>
+      <optgroup label="Commodities">
+        <option value="frxXAUUSD">Gold/USD — frxXAUUSD</option>
+        <option value="frxXAGUSD">Silver/USD — frxXAGUSD</option>
+      </optgroup>
+      <optgroup label="Stock indices">
+        <option value="OTC_NDX">US 100 — OTC_NDX</option>
+        <option value="OTC_SPC">US 500 — OTC_SPC</option>
+        <option value="OTC_DJI">Wall Street 30 — OTC_DJI</option>
+        <option value="OTC_GDAXI">Germany 40 — OTC_GDAXI</option>
+        <option value="OTC_FTSE">UK 100 — OTC_FTSE</option>
+        <option value="OTC_N225">Japan 225 — OTC_N225</option>
+        <option value="OTC_HSI">Hong Kong 50 — OTC_HSI</option>
+        <option value="OTC_AS51">Australia 200 — OTC_AS51</option>
+      </optgroup>
+      <optgroup label="Synthetic indices">
+        <option value="R_10">Volatility 10 — R_10</option>
+        <option value="R_25">Volatility 25 — R_25</option>
+        <option value="R_50">Volatility 50 — R_50</option>
+        <option value="R_75">Volatility 75 — R_75</option>
+        <option value="R_100">Volatility 100 — R_100</option>
+        <option value="1HZ10V">Volatility 10 (1s) — 1HZ10V</option>
+        <option value="1HZ25V">Volatility 25 (1s) — 1HZ25V</option>
+        <option value="1HZ50V">Volatility 50 (1s) — 1HZ50V</option>
+        <option value="1HZ75V">Volatility 75 (1s) — 1HZ75V</option>
+        <option value="1HZ100V">Volatility 100 (1s) — 1HZ100V</option>
+        <option value="BOOM500">Boom 500 — BOOM500</option>
+        <option value="BOOM1000">Boom 1000 — BOOM1000</option>
+        <option value="CRASH500">Crash 500 — CRASH500</option>
+        <option value="CRASH1000">Crash 1000 — CRASH1000</option>
+        <option value="stpRNG">Step Index — stpRNG</option>
+        <option value="RB100">Range Break 100 — RB100</option>
+        <option value="RB200">Range Break 200 — RB200</option>
+        <option value="JD10">Jump 10 — JD10</option>
+        <option value="JD25">Jump 25 — JD25</option>
+        <option value="JD50">Jump 50 — JD50</option>
+        <option value="JD75">Jump 75 — JD75</option>
+        <option value="JD100">Jump 100 — JD100</option>
+      </optgroup>
+    </select>
+    <div class="mu" style="margin-top:4px">All prices come from Deriv WebSocket ticks. Symbol availability depends on your Deriv account/region; Deriv will report an error if one is unavailable.</div>
+  </div>
   <div id="dbox" style="display:none;margin-top:8px">
     <div class="grid">
       <div><label>App ID (from developers.deriv.com – PAT app)</label><input id="app" autocomplete="off" placeholder="new App ID"></div>
       <div style="grid-column:span 2"><label>API token (PAT, trade scope)</label><input id="pat" type="password" autocomplete="off" placeholder="paste token"></div>
-      <div><label>Symbol</label><input id="sym" value="cryBTCUSD"></div>
       <div><label>Stake (USD)</label><input id="stake" type="number" value="5"></div>
       <div><label>Multiplier</label><input id="mult" type="number" value="100"></div>
       <div><label>Take profit (USD)</label><input id="dtp" type="number" step="0.1" value="0.5"></div>
@@ -66,7 +130,6 @@ button{flex:1;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:
 
 <div class="card">
   <div class="grid">
-    <div><label>Price source</label><select id="src"><option value="live">Live Binance BTCUSDT</option><option value="test">Random test prices</option></select></div>
     <div><label>Lot</label><input id="lot" type="number" step="0.01" value="0.40"></div>
     <div><label>Spread ($ price)</label><input id="spread" type="number" step="0.1" value="1.5"></div>
     <div><label>Take profit ($ price)</label><input id="tp" type="number" value="8"></div>
@@ -84,11 +147,11 @@ button{flex:1;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:
 <script>
 const $=id=>document.getElementById(id);
 const num=id=>Math.max(0,parseFloat($(id).value)||0);
-let S,cfg,ws=null,timer=null,watch=null,running=false,lastTick=0,testPx=85000;
+let S,cfg,ws=null,watch=null,running=false,lastTick=0;
 
 function fresh(){
   const start=num('start');
-  return {start,bal:start,open:[],hist:[],mids:[],wins:0,losses:0,peak:start,dd:0,spread:0,lastOpen:0,bid:0,ask:0};
+  return {start,bal:start,open:[],hist:[],mids:[],wins:0,losses:0,peak:start,dd:0,spread:0,lastOpen:0,bid:0,ask:0,sym:$('sym').value};
 }
 function readCfg(){
   return {lot:num('lot'),spread:num('spread'),tp:num('tp'),sl:num('sl'),max:Math.floor(num('max')),lim:num('lim'),dir:$('dir').value};
@@ -130,7 +193,7 @@ function render(){
   const fl=floating(),net=S.bal-S.start,n=S.wins+S.losses;
   $('float').textContent=f(fl)+' USD'; col($('float'),fl);
   $('bal').textContent=f(S.bal); $('eq').textContent=f(S.bal+fl);
-  $('quote').textContent=S.bid?'Bid '+f(S.bid)+'  Ask '+f(S.ask):'--';
+  $('quote').textContent=S.bid?S.sym+' Bid '+f(S.bid)+'  Ask '+f(S.ask):'--';
   $('n').textContent=n; $('wl').textContent=S.wins+' / '+S.losses;
   $('wr').textContent=n?(100*S.wins/n).toFixed(1)+'%':'--';
   $('net').textContent=f(net); col($('net'),net);
@@ -141,25 +204,31 @@ function render(){
   $('log').innerHTML=S.hist.slice(0,100).map(t=>`<div class="row"><span>${t.side.toUpperCase()} ${f(t.entry)} → ${f(t.exit)} <span class="mu">${t.why}</span></span><b class="${t.v>0?'pos':'neg'}">${f(t.v)}</b></div>`).join('');
 }
 
-function connect(i){
-  const urls=['wss://stream.binance.com:9443/ws/btcusdt@bookTicker','wss://data-stream.binance.vision/ws/btcusdt@bookTicker'];
+/* Paper mode: live Deriv ticks via public WebSocket (no login, no orders). */
+function connectPaper(sym){
   let sock;
-  try{sock=new WebSocket(urls[i%2])}
-  catch(err){stop('Live feed blocked here. Open the file in Chrome or Safari, or pick test prices.');return}
+  try{sock=new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089')}
+  catch(err){stop('WebSocket blocked here. Open the file in Chrome or Safari.');return}
   ws=sock;
-  let last=0;
-  sock.onopen=()=>{if(sock===ws)$('status').textContent='Connected, collecting prices'};
+  sock.onopen=()=>{
+    if(sock!==ws)return;
+    $('status').textContent='Connected, collecting Deriv ticks';
+    sock.send(JSON.stringify({ticks:sym,subscribe:1}));
+  };
   sock.onmessage=e=>{
     if(!running||sock!==ws)return;
-    const now=Date.now(); if(now-last<250)return; last=now;
-    const d=JSON.parse(e.data);
-    $('status').textContent='Running on live prices';
-    onPrice((+d.b+ +d.a)/2,now); render();
+    let m;try{m=JSON.parse(e.data)}catch{return}
+    if(m.error){stop('Deriv feed error: '+m.error.message);return}
+    if(m.tick&&m.tick.quote!=null){
+      const now=Date.now();
+      $('status').textContent='Running on Deriv ticks ('+sym+')';
+      onPrice(+m.tick.quote,now); render();
+    }
   };
   sock.onclose=()=>{
     if(!running||sock!==ws)return;
-    $('status').textContent='Feed lost, reconnecting';
-    setTimeout(()=>{if(running&&sock===ws)connect(i+1)},2000);
+    $('status').textContent='Deriv feed lost, reconnecting';
+    setTimeout(()=>{if(running&&sock===ws)connectPaper(sym)},2000);
   };
 }
 
@@ -167,19 +236,14 @@ function setLocked(v){document.querySelectorAll('input,select').forEach(e=>e.dis
 function start(){
   cfg=readCfg();
   if(!cfg.lot||!cfg.tp||!cfg.max){$('status').textContent='Lot, take profit and max positions must be above 0';return}
-  running=true; setLocked(true); $('go').textContent='Stop'; S.mids=[]; lastTick=Date.now();
-  if($('src').value==='live'){
-    $('status').textContent='Connecting'; connect(0);
-    watch=setInterval(()=>{if(Date.now()-lastTick>8000)$('status').textContent='No prices arriving. Open this file in Chrome or Safari, or pick test prices.'},2000);
-  } else {
-    $('status').textContent='Running on RANDOM test prices';
-    let t=Date.now();
-    timer=setInterval(()=>{if(!running)return;t+=250;testPx+=(Math.random()-.5)*6;onPrice(testPx,t);render()},100);
-  }
+  running=true; setLocked(true); $('go').textContent='Stop'; S.mids=[]; S.bid=0; S.ask=0; S.sym=$('sym').value; lastTick=Date.now();
+  $('status').textContent='Connecting to Deriv';
+  connectPaper($('sym').value);
+  watch=setInterval(()=>{if(Date.now()-lastTick>8000)$('status').textContent='No Deriv ticks arriving for '+S.sym+'. Check symbol or connection.'},2000);
 }
 function stop(msg){
-  running=false; clearInterval(timer); clearInterval(watch);
-  if(ws){const s=ws;ws=null;s.close()}
+  running=false; clearInterval(watch); watch=null;
+  if(ws){const s=ws;ws=null;s.onmessage=null;s.onclose=null;s.close()}
   setLocked(false); $('go').textContent='Start'; $('status').textContent=msg||'Stopped';
 }
 function reset(){stop();S=fresh();cfg=readCfg();render()}
@@ -213,6 +277,7 @@ async function dStart(){
   }
   if(D)dDrop();
   const cfg=dCfg();
+  if(!cfg.sym)return say('Select a Deriv instrument');
   if(!$('app').value.trim()||!$('pat').value.trim())return say('Enter your Deriv App ID and API token');
   if(!(cfg.stake>0&&cfg.mult>0&&cfg.tp>0&&cfg.sl>0&&cfg.max>0&&cfg.lim>0))return say('Stake, multiplier, TP, SL, max positions and loss limit must all be above 0');
   if(cfg.sl>cfg.stake)return say('Stop loss cannot be more than the stake');
@@ -336,8 +401,8 @@ function modeChange(){
   dDrop(); reset();
   const m=$('mode').value;
   $('dbox').style.display=m==='paper'?'none':'block';
-  $('tag').textContent=m==='paper'?'PAPER: no orders are sent.':m==='demo'?'DEMO: orders go to your Deriv demo account.':'LIVE: REAL MONEY orders go to your Deriv account.';
-  ['src','lot','spread','tp','sl','start'].forEach(id=>$(id).parentElement.style.display=m==='paper'?'':'none');
+  $('tag').textContent=m==='paper'?'PAPER: simulated on live Deriv WebSocket ticks. No orders are sent.':m==='demo'?'DEMO: orders go to your Deriv demo account.':'LIVE: REAL MONEY orders go to your Deriv account.';
+  ['lot','spread','tp','sl','start'].forEach(id=>$(id).parentElement.style.display=m==='paper'?'':'none');
   $('sp').previousElementSibling.textContent=m==='paper'?'Spread paid':'Commission';
   $('eq').previousElementSibling.textContent=m==='paper'?'Equity':'Session P/L';
   if(m!=='paper'){$('bal').textContent='--';$('eq').textContent='0.00';$('be').textContent=''}
@@ -359,8 +424,15 @@ $('reset').onclick=()=>{
 };
 $('closeAll').onclick=()=>{if(D){D.run=false;halt();dCloseAll()}};
 $('mode').onchange=modeChange;
+$('sym').onchange=()=>{
+  if(isD()){
+    if(D){if(D.open.size){$('sym').value=D.cfg.sym;return say('Close open Deriv trades before changing instrument')}dDrop()}
+    return;
+  }
+  if(S.open.length){$('sym').value=S.sym||$('sym').value;$('status').textContent='Close open paper trades before changing instrument';return}
+  reset();
+};
 ['tp','sl'].forEach(id=>$(id).oninput=()=>{if(!running)render()});
-$('src').onchange=reset;
 modeChange();
 </script>
 </body>
