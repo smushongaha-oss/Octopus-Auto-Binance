@@ -57,8 +57,8 @@ button{flex:1;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:
       <div style="grid-column:span 2"><label>API token (PAT, trade scope)</label><input id="pat" type="password" autocomplete="off" placeholder="paste token"></div>
       <div><label>Stake (USD)</label><input id="stake" type="number" value="5"></div>
       <div><label>Multiplier</label><input id="mult" type="number" value="100"></div>
-      <div><label>Take profit (USD)</label><input id="dtp" type="number" step="0.1" value="0.5"></div>
-      <div><label>Stop loss (USD)</label><input id="dsl" type="number" step="0.1" value="1.5"></div>
+      <div><label>Take profit (USD)</label><input id="dtp" type="number" step="0.1" value="1.5"></div>
+      <div><label>Stop loss (USD)</label><input id="dsl" type="number" step="0.1" value="0.5"></div>
     </div>
     <div class="mu" id="cost" style="margin-top:6px">Max positions, loss limit and direction come from the settings below. Commission appears here after the first quote.</div>
     <div class="row"><button id="closeAll">Close all Deriv trades</button></div>
@@ -92,7 +92,7 @@ button{flex:1;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:
     <div><label>Spread ($ price)</label><input id="spread" type="number" step="0.1" value="1.5"></div>
     <div><label>Take profit ($ price)</label><input id="tp" type="number" value="8"></div>
     <div><label>Stop loss (0 = none)</label><input id="sl" type="number" value="24"></div>
-    <div><label>Max positions</label><input id="max" type="number" value="2"></div>
+    <div><label>Max positions</label><input id="max" type="number" value="1"></div>
     <div><label>Loss limit (USD)</label><input id="lim" type="number" value="50"></div>
     <div><label>Start balance</label><input id="start" type="number" value="13500"></div>
     <div><label>Direction</label><select id="dir"><option value="mom">Momentum</option><option value="buy">Buy only</option><option value="sell">Sell only</option></select></div>
@@ -140,6 +140,7 @@ function onPrice(mid,now){
     stop('Loss limit hit. Stopped.');
   } else if(S.open.length<cfg.max&&S.mids.length>=20&&now-S.lastOpen>=1000){
     const side=cfg.dir==='mom'?(mid>=S.mids[0]?'buy':'sell'):cfg.dir;
+    if(S.open.some(p=>p.side===side))return;
     S.open.push({side,entry:side==='buy'?S.ask:S.bid});
     S.spread+=cfg.spread*cfg.lot; S.lastOpen=now;
   }
@@ -315,11 +316,12 @@ function dCloseAll(){
 function dTick(q){
   D.ticks.push(q); if(D.ticks.length>5)D.ticks.shift();
   if(!D.run||D.busy||D.ticks.length<5||D.open.size>=D.cfg.max||Date.now()-D.last<5000)return;
-  dEnter(q);
+  const side=D.cfg.dir==='mom'?(q>=D.ticks[0]?'buy':'sell'):D.cfg.dir;
+  for(const p of D.open.values())if(p.side===side)return;
+  dEnter(q,side);
 }
-async function dEnter(q){
+async function dEnter(q,side){
   const d=D,c=d.cfg; d.busy=true; d.last=Date.now();
-  const side=c.dir==='mom'?(q>=d.ticks[0]?'buy':'sell'):c.dir;
   try{
     const pr=(await ask({proposal:1,amount:c.stake,basis:'stake',contract_type:side==='buy'?'MULTUP':'MULTDOWN',currency:d.cur,
       multiplier:c.mult,underlying_symbol:c.sym,limit_order:{take_profit:c.tp,stop_loss:c.sl}})).proposal;
