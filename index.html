@@ -66,8 +66,8 @@ button{flex:1;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:
 
 <div class="card">
   <div class="grid">
-    <div><label>Max positions</label><input id="max" type="number" value="2"></div>
-    <div><label>Loss limit (USD)</label><input id="lim" type="number" value="30"></div>
+    <div><label>Max positions</label><input id="max" type="number" value="3"></div>
+    <div><label>Loss limit (USD)</label><input id="lim" type="number" value="40"></div>
     <div><label>Direction</label><select id="dir"><option value="mom">Momentum</option><option value="buy">Buy only</option><option value="sell">Sell only</option></select></div>
   </div>
 </div>
@@ -130,12 +130,20 @@ async function dStart(){
     sock.onmessage=e=>dMsg(sock,JSON.parse(e.data));
     sock.onclose=()=>{if(!D||D.ws!==sock)return;clearInterval(D.ping);const n=D.open.size;D=null;running=false;lockD(false);$('go').textContent='Start';say('Disconnected. '+(n?n+' trade(s) may still be open.':'')+' Check Deriv.');};
     D.ping=setInterval(()=>sock.readyState===1&&sock.send('{"ping":1}'),30000);
+
+    // Adopt existing open multiplier trades instead of blocking
     const port=await ask({portfolio:1});
     const old=(port.portfolio?.contracts||[]).filter(c=>String(c.contract_type).startsWith('MULT')&&(c.underlying_symbol||c.symbol)===cfg.sym);
-    if(old.length)throw new Error(old.length+' open '+cfg.sym+' trade(s). Close them first.');
+    for(const c of old){
+      const side=String(c.contract_type).includes('UP')?'buy':'sell';
+      D.open.set(c.contract_id,{side,profit:+c.profit||0,entry:c.entry_spot||0,spot:c.current_spot||0});
+      await ask({proposal_open_contract:1,contract_id:c.contract_id,subscribe:1});
+    }
+    if(old.length)say('Adopted '+old.length+' existing trade(s)');
+
     await ask({balance:1,subscribe:1});
     await ask({ticks:cfg.sym,subscribe:1});
-    D.run=true; say('Running on '+D.mode.toUpperCase()+' '+D.id);
+    D.run=true; say('Running on '+D.mode.toUpperCase()+' '+D.id+(old.length?' (adopted '+old.length+')':''));
   }catch(err){dDrop();running=false;$('go').textContent='Start';say('Error: '+err.message);}
 }
 
@@ -159,7 +167,7 @@ function dUpdate(c){
   if(c.is_sold){
     D.open.delete(c.contract_id); D.pnl+=p.profit; p.profit>0?D.wins++:D.losses++;
     D.hist.unshift(p);
-    if(D.open.size===0)D.sideLock=null; // unlock direction when flat
+    if(D.open.size===0)D.sideLock=null;
   }
   dRisk();
 }
@@ -178,12 +186,9 @@ function dTick(q){
   D.ticks.push(q); if(D.ticks.length>12)D.ticks.shift();
   if(!D.run||D.busy||D.ticks.length<8||D.open.size>=D.cfg.max||Date.now()-D.last<8000)return;
 
-  // Stronger momentum: last price vs average of last 8 ticks
   const avg=D.ticks.slice(-8).reduce((a,b)=>a+b,0)/8;
   const bias=q>avg+0.5?'buy':q<avg-0.5?'sell':null;
   if(!bias)return;
-
-  // Direction lock: only trade the locked side (or lock it if flat)
   if(D.sideLock&&D.sideLock!==bias)return;
   if(!D.sideLock)D.sideLock=bias;
 
