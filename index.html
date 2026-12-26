@@ -31,67 +31,25 @@ button{flex:1;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:
   <div style="margin-top:8px">
     <label>Instrument (Deriv symbol)</label>
     <select id="sym">
-      <optgroup label="Crypto">
-        <option value="cryBTCUSD">BTC/USD — cryBTCUSD</option>
-        <option value="cryETHUSD">ETH/USD — cryETHUSD</option>
-        <option value="cryLTCUSD">LTC/USD — cryLTCUSD</option>
-        <option value="cryBCHUSD">BCH/USD — cryBCHUSD</option>
-        <option value="cryXRPUSD">XRP/USD — cryXRPUSD</option>
-        <option value="crySOLUSD">SOL/USD — crySOLUSD</option>
+      <optgroup label="Volatility indices (2s ticks)">
+        <option value="R_10">Volatility 10 Index — R_10</option>
+        <option value="R_25">Volatility 25 Index — R_25</option>
+        <option value="R_50">Volatility 50 Index — R_50</option>
+        <option value="R_75">Volatility 75 Index — R_75</option>
+        <option value="R_100">Volatility 100 Index — R_100</option>
       </optgroup>
-      <optgroup label="Forex">
-        <option value="frxEURUSD">EUR/USD — frxEURUSD</option>
-        <option value="frxGBPUSD">GBP/USD — frxGBPUSD</option>
-        <option value="frxUSDJPY">USD/JPY — frxUSDJPY</option>
-        <option value="frxAUDUSD">AUD/USD — frxAUDUSD</option>
-        <option value="frxUSDCAD">USD/CAD — frxUSDCAD</option>
-        <option value="frxUSDCHF">USD/CHF — frxUSDCHF</option>
-        <option value="frxNZDUSD">NZD/USD — frxNZDUSD</option>
-        <option value="frxEURGBP">EUR/GBP — frxEURGBP</option>
-        <option value="frxEURJPY">EUR/JPY — frxEURJPY</option>
-        <option value="frxGBPJPY">GBP/JPY — frxGBPJPY</option>
-        <option value="frxAUDJPY">AUD/JPY — frxAUDJPY</option>
-      </optgroup>
-      <optgroup label="Commodities">
-        <option value="frxXAUUSD">Gold/USD — frxXAUUSD</option>
-        <option value="frxXAGUSD">Silver/USD — frxXAGUSD</option>
-      </optgroup>
-      <optgroup label="Stock indices">
-        <option value="OTC_NDX">US 100 — OTC_NDX</option>
-        <option value="OTC_SPC">US 500 — OTC_SPC</option>
-        <option value="OTC_DJI">Wall Street 30 — OTC_DJI</option>
-        <option value="OTC_GDAXI">Germany 40 — OTC_GDAXI</option>
-        <option value="OTC_FTSE">UK 100 — OTC_FTSE</option>
-        <option value="OTC_N225">Japan 225 — OTC_N225</option>
-        <option value="OTC_HSI">Hong Kong 50 — OTC_HSI</option>
-        <option value="OTC_AS51">Australia 200 — OTC_AS51</option>
-      </optgroup>
-      <optgroup label="Synthetic indices">
-        <option value="R_10">Volatility 10 — R_10</option>
-        <option value="R_25">Volatility 25 — R_25</option>
-        <option value="R_50">Volatility 50 — R_50</option>
-        <option value="R_75">Volatility 75 — R_75</option>
-        <option value="R_100">Volatility 100 — R_100</option>
-        <option value="1HZ10V">Volatility 10 (1s) — 1HZ10V</option>
-        <option value="1HZ25V">Volatility 25 (1s) — 1HZ25V</option>
-        <option value="1HZ50V">Volatility 50 (1s) — 1HZ50V</option>
-        <option value="1HZ75V">Volatility 75 (1s) — 1HZ75V</option>
-        <option value="1HZ100V">Volatility 100 (1s) — 1HZ100V</option>
-        <option value="BOOM500">Boom 500 — BOOM500</option>
-        <option value="BOOM1000">Boom 1000 — BOOM1000</option>
-        <option value="CRASH500">Crash 500 — CRASH500</option>
-        <option value="CRASH1000">Crash 1000 — CRASH1000</option>
-        <option value="stpRNG">Step Index — stpRNG</option>
-        <option value="RB100">Range Break 100 — RB100</option>
-        <option value="RB200">Range Break 200 — RB200</option>
-        <option value="JD10">Jump 10 — JD10</option>
-        <option value="JD25">Jump 25 — JD25</option>
-        <option value="JD50">Jump 50 — JD50</option>
-        <option value="JD75">Jump 75 — JD75</option>
-        <option value="JD100">Jump 100 — JD100</option>
+      <optgroup label="Volatility indices (1s ticks)">
+        <option value="1HZ10V">Volatility 10 (1s) Index — 1HZ10V</option>
+        <option value="1HZ25V">Volatility 25 (1s) Index — 1HZ25V</option>
+        <option value="1HZ50V">Volatility 50 (1s) Index — 1HZ50V</option>
+        <option value="1HZ75V">Volatility 75 (1s) Index — 1HZ75V</option>
+        <option value="1HZ100V">Volatility 100 (1s) Index — 1HZ100V</option>
+        <option value="1HZ150V">Volatility 150 (1s) Index — 1HZ150V</option>
+        <option value="1HZ200V">Volatility 200 (1s) Index — 1HZ200V</option>
+        <option value="1HZ250V">Volatility 250 (1s) Index — 1HZ250V</option>
       </optgroup>
     </select>
-    <div class="mu" style="margin-top:4px">All prices come from Deriv WebSocket ticks. Symbol availability depends on your Deriv account/region; Deriv will report an error if one is unavailable.</div>
+    <div class="mu" style="margin-top:4px">All prices come from Deriv WebSocket ticks. Symbol availability depends on your Deriv account/region (150/200/250 1s may not be enabled everywhere); Deriv reports an error if one is unavailable.</div>
   </div>
   <div id="dbox" style="display:none;margin-top:8px">
     <div class="grid">
