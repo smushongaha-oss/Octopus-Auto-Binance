@@ -30,8 +30,8 @@ button{flex:1;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:
   <label>Mode</label><select id="mode"><option value="paper">Paper (simulated)</option><option value="demo">Deriv DEMO account</option><option value="real">Deriv LIVE account (real money)</option></select>
   <div id="cred" style="display:none;margin-top:8px">
     <div class="grid">
-      <div><label>App ID (PAT app)</label><input id="app" autocomplete="off"></div>
-      <div style="grid-column:span 2"><label>API token (PAT, trade scope)</label><input id="pat" type="password" autocomplete="off"></div>
+      <div><label>App ID (PAT app)</label><input id="app" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div style="grid-column:span 2"><label>API token (PAT, trade scope)</label><input id="pat" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
     </div>
     <div class="mu" style="margin-top:6px">Token stays in this page only, but browser extensions can read it. Use a trade-scoped token on a dedicated machine and validate on DEMO first.</div>
   </div>
@@ -109,10 +109,11 @@ const say=m=>$('status').textContent=m;
 const f=v=>v.toFixed(2);
 const px=v=>Number.isFinite(+v)?String(+v):'--';
 
+const clean=id=>$(id).value.replace(/[\s\u200B-\u200D\uFEFF]/g,'');
 async function rest(path,method){
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),10000);
   let r;
-  try{r=await fetch(API+path,{method,signal:ctl.signal,headers:{'Authorization':'Bearer '+$('pat').value.trim(),'Deriv-App-ID':$('app').value.trim()}})}
+  try{r=await fetch(API+path,{method,signal:ctl.signal,headers:{'Authorization':'Bearer '+clean('pat'),'Deriv-App-ID':clean('app')}})}
   catch(e){throw new Error(e.name==='AbortError'?'Login request timed out':'Network error: '+e.message)}
   finally{clearTimeout(to)}
   const j=await r.json().catch(()=>({}));
