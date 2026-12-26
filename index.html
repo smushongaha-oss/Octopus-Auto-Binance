@@ -30,8 +30,8 @@ button{flex:1;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:
   <label>Mode</label><select id="mode"><option value="paper">Paper (no orders)</option><option value="demo">Deriv DEMO account</option><option value="real">Deriv LIVE account (real money)</option></select>
   <div id="dbox" style="display:none;margin-top:8px">
     <div class="grid">
-      <div><label>App ID</label><input id="app" autocomplete="off"></div>
-      <div style="grid-column:span 2"><label>API token (PAT, trade scope)</label><input id="pat" type="password" autocomplete="off"></div>
+      <div><label>App ID (from developers.deriv.com – PAT app)</label><input id="app" autocomplete="off" placeholder="new App ID"></div>
+      <div style="grid-column:span 2"><label>API token (PAT, trade scope)</label><input id="pat" type="password" autocomplete="off" placeholder="paste token"></div>
       <div><label>Symbol</label><input id="sym" value="cryBTCUSD"></div>
       <div><label>Stake (USD)</label><input id="stake" type="number" value="5"></div>
       <div><label>Multiplier</label><input id="mult" type="number" value="100"></div>
@@ -195,7 +195,7 @@ const say=m=>$('status').textContent=m;
 async function rest(path,method){
   const r=await fetch(API+path,{method,headers:{'Authorization':'Bearer '+$('pat').value.trim(),'Deriv-App-ID':$('app').value.trim()}});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(r.status===401?'401 login rejected. Check the App ID (PAT app) and token from developers.deriv.com':j.errors?.[0]?.message||'HTTP '+r.status);
+  if(!r.ok)throw new Error(r.status===401?'401 login rejected. Create a NEW PAT App ID + token at developers.deriv.com (legacy IDs/tokens do not work). Token needs trade scope.':j.errors?.[0]?.message||'HTTP '+r.status);
   return j;
 }
 function ask(msg){
@@ -299,7 +299,7 @@ async function dEnter(q){
   const side=c.dir==='mom'?(q>=d.ticks[0]?'buy':'sell'):c.dir;
   try{
     const pr=(await ask({proposal:1,amount:c.stake,basis:'stake',contract_type:side==='buy'?'MULTUP':'MULTDOWN',currency:d.cur,
-      duration_unit:'s',multiplier:c.mult,underlying_symbol:c.sym,limit_order:{take_profit:c.tp,stop_loss:c.sl}})).proposal;
+      multiplier:c.mult,underlying_symbol:c.sym,limit_order:{take_profit:c.tp,stop_loss:c.sl}})).proposal;
     const comm=+pr.commission, size=c.stake*c.mult, spot=+pr.spot||q;
     if(Number.isFinite(comm)){
       $('cost').textContent='Commission '+comm.toFixed(2)+' per trade. Price must move about '+((c.tp+comm)/size*spot).toFixed(0)+
