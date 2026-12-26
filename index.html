@@ -195,7 +195,7 @@ const say=m=>$('status').textContent=m;
 async function rest(path,method){
   const r=await fetch(API+path,{method,headers:{'Authorization':'Bearer '+$('pat').value.trim(),'Deriv-App-ID':$('app').value.trim()}});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(j.errors?.[0]?.message||'HTTP '+r.status);
+  if(!r.ok)throw new Error(r.status===401?'401 login rejected. Check the App ID (PAT app) and token from developers.deriv.com':j.errors?.[0]?.message||'HTTP '+r.status);
   return j;
 }
 function ask(msg){
@@ -340,6 +340,7 @@ function modeChange(){
   ['src','lot','spread','tp','sl','start'].forEach(id=>$(id).parentElement.style.display=m==='paper'?'':'none');
   $('sp').previousElementSibling.textContent=m==='paper'?'Spread paid':'Commission';
   $('eq').previousElementSibling.textContent=m==='paper'?'Equity':'Session P/L';
+  if(m!=='paper'){$('bal').textContent='--';$('eq').textContent='0.00';$('be').textContent=''}
 }
 
 $('go').onclick=()=>{
